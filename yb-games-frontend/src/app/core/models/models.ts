@@ -81,6 +81,13 @@ export interface DashboardStats {
 export interface PaymentIntentResponse {
   clientSecret: string;
   commandeId: number;
+  paymentIntentId: string;
+}
+
+export interface CheckoutSessionResponse {
+  checkoutUrl: string;
+  sessionId: string;
+  commandeId: number;
 }
 
 export interface PaymentStatusResponse {

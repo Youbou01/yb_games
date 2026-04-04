@@ -145,6 +145,12 @@ import { AuthService } from '../../core/services/auth.service';
               </div>
             }
 
+            @if (successMessage()) {
+              <div class="success-msg animate-fade-in">
+                ✅ {{ successMessage() }}
+              </div>
+            }
+
             <p class="secure-note">
               🔐 Connexion chiffrée SSL/TLS — Vos données sont protégées
             </p>
@@ -414,6 +420,16 @@ import { AuthService } from '../../core/services/auth.service';
       margin-bottom: 0.75rem;
     }
 
+    .success-msg {
+      padding: 0.85rem 1rem;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      border-radius: var(--radius-md);
+      color: var(--accent-success);
+      font-size: 0.85rem;
+      margin-bottom: 0.75rem;
+    }
+
     .secure-note {
       text-align: center;
       font-size: 0.75rem;
@@ -439,6 +455,7 @@ export class CheckoutComponent implements OnInit {
 
   processing = signal(false);
   error = signal('');
+  successMessage = signal('');
   orderSuccess = signal(false);
   orderId = signal<number | null>(null);
   deliveryAddress = signal('');
@@ -446,15 +463,36 @@ export class CheckoutComponent implements OnInit {
   ngOnInit(): void {
     // Check if we're returning from a successful payment
     this.route.queryParams.subscribe(params => {
-      if (params['success'] === 'true' && params['orderId']) {
-        this.orderId.set(+params['orderId']);
-        this.orderSuccess.set(true);
-        // Clear query params to prevent showing success on refresh
-        this.router.navigate([], {
-          relativeTo: this.route,
-          queryParams: {},
-          replaceUrl: true
+      const orderIdParam = params['orderId'];
+      const sessionId = params['session_id'];
+      const isSuccess = params['success'] === 'true';
+      const isCanceled = params['canceled'] === 'true';
+
+      if (isSuccess && orderIdParam && sessionId) {
+        const orderId = +orderIdParam;
+        this.processing.set(true);
+        this.paymentService.verifyCheckoutSession(orderId, sessionId).subscribe({
+          next: (statusResponse) => {
+            if (statusResponse.status === 'succeeded') {
+              this.orderId.set(orderId);
+              this.orderSuccess.set(true);
+              this.successMessage.set('Paiement validé avec succès via Stripe.');
+              this.cart.clear();
+            } else {
+              this.error.set(statusResponse.message || 'Paiement non confirmé.');
+            }
+            this.processing.set(false);
+            this.clearQueryParams();
+          },
+          error: (err) => {
+            this.processing.set(false);
+            this.error.set(err.error?.message || 'Erreur lors de la validation du paiement Stripe.');
+            this.clearQueryParams();
+          }
         });
+      } else if (isCanceled) {
+        this.error.set('Paiement annulé. Vous pouvez réessayer.');
+        this.clearQueryParams();
       }
     });
   }
@@ -481,33 +519,19 @@ export class CheckoutComponent implements OnInit {
     // Step 1: Create the order
     this.orderService.createOrder(items).subscribe({
       next: (order) => {
-        // Step 2: Create payment intent
-        this.paymentService.createPaymentIntent(order.id).subscribe({
-          next: (paymentResponse) => {
-            // Step 3: Verify payment status immediately (for test mode)
-            this.paymentService.verifyPaymentStatus(order.id).subscribe({
-              next: (statusResponse) => {
-                if (statusResponse.status === 'succeeded' || statusResponse.status === 'requires_payment_method') {
-                  // Payment setup successful - navigate to success page with order ID
-                  this.cart.clear();
-                  this.processing.set(false);
-                  this.router.navigate(['/checkout'], {
-                    queryParams: { success: 'true', orderId: order.id }
-                  });
-                } else {
-                  this.processing.set(false);
-                  this.error.set(`Statut du paiement: ${statusResponse.message}`);
-                }
-              },
-              error: (err) => {
-                this.processing.set(false);
-                this.error.set('Erreur lors de la vérification du paiement');
-              }
-            });
+        // Step 2: Create checkout session and redirect to Stripe hosted page
+        this.paymentService.createCheckoutSession(order.id).subscribe({
+          next: (checkoutSession) => {
+            if (!checkoutSession.checkoutUrl) {
+              this.processing.set(false);
+              this.error.set('URL Stripe Checkout manquante.');
+              return;
+            }
+            window.location.href = checkoutSession.checkoutUrl;
           },
           error: (err) => {
             this.processing.set(false);
-            this.error.set(err.error?.message || 'Erreur lors de la création du paiement');
+            this.error.set(err.error?.message || 'Erreur lors de la redirection vers Stripe');
           }
         });
       },
@@ -515,6 +539,14 @@ export class CheckoutComponent implements OnInit {
         this.processing.set(false);
         this.error.set(err.error?.message || 'Une erreur est survenue lors du traitement de votre commande.');
       }
+    });
+  }
+
+  private clearQueryParams(): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {},
+      replaceUrl: true
     });
   }
 }

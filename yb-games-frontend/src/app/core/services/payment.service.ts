@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { PaymentIntentResponse, PaymentStatusResponse } from '../models/models';
+import { CheckoutSessionResponse, PaymentIntentResponse, PaymentStatusResponse } from '../models/models';
 
 @Injectable({ providedIn: 'root' })
 export class PaymentService {
@@ -15,7 +15,19 @@ export class PaymentService {
     });
   }
 
+  createCheckoutSession(commandeId: number): Observable<CheckoutSessionResponse> {
+    return this.http.post<CheckoutSessionResponse>(`${this.apiUrl}/create-checkout-session`, null, {
+      params: { commandeId: commandeId.toString() }
+    });
+  }
+
   verifyPaymentStatus(commandeId: number): Observable<PaymentStatusResponse> {
     return this.http.get<PaymentStatusResponse>(`${this.apiUrl}/verify/${commandeId}`);
+  }
+
+  verifyCheckoutSession(commandeId: number, sessionId: string): Observable<PaymentStatusResponse> {
+    return this.http.get<PaymentStatusResponse>(`${this.apiUrl}/verify-checkout-session`, {
+      params: { commandeId: commandeId.toString(), sessionId }
+    });
   }
 }

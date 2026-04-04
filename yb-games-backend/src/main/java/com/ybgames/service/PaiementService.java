@@ -4,13 +4,16 @@ import com.ybgames.entities.Commande;
 import com.ybgames.entities.Paiement;
 import com.ybgames.entities.enums.StatutCommande;
 import com.ybgames.entities.enums.StatutPaiement;
+import com.ybgames.dto.CheckoutSessionResponse;
 import com.ybgames.dto.PaymentIntentResponse;
 import com.ybgames.dto.PaymentStatusResponse;
 import com.ybgames.exceptions.BadRequestException;
 import com.ybgames.repository.PaiementRepository;
 import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
+import com.stripe.model.checkout.Session;
 import com.stripe.model.PaymentIntent;
+import com.stripe.param.checkout.SessionCreateParams;
 import com.stripe.param.PaymentIntentCreateParams;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +28,12 @@ public class PaiementService {
 
     @Value("${stripe.secret-key}")
     private String stripeSecretKey;
+
+    @Value("${stripe.checkout.success-url}")
+    private String checkoutSuccessUrl;
+
+    @Value("${stripe.checkout.cancel-url}")
+    private String checkoutCancelUrl;
 
     public PaiementService(PaiementRepository paiementRepository, CommandeService commandeService) {
         this.paiementRepository = paiementRepository;
@@ -66,7 +75,7 @@ public class PaiementService {
             if ("requires_payment_method".equals(existingStatus)
                     || "requires_confirmation".equals(existingStatus)
                     || "requires_action".equals(existingStatus)) {
-                return new PaymentIntentResponse(existingIntent.getClientSecret(), commandeId);
+                return new PaymentIntentResponse(existingIntent.getClientSecret(), commandeId, existingIntent.getId());
             }
 
             // Canceled or terminal state — will create a new intent below
@@ -100,7 +109,37 @@ public class PaiementService {
             paiementRepository.save(existingPayment);
         }
 
-        return new PaymentIntentResponse(paymentIntent.getClientSecret(), commandeId);
+        return new PaymentIntentResponse(paymentIntent.getClientSecret(), commandeId, paymentIntent.getId());
+    }
+
+    @Transactional
+    public CheckoutSessionResponse createCheckoutSession(Long commandeId) throws StripeException {
+        PaymentIntentResponse intent = createPaymentIntent(commandeId);
+
+        SessionCreateParams params = SessionCreateParams.builder()
+            .setMode(SessionCreateParams.Mode.PAYMENT)
+            .setSuccessUrl(checkoutSuccessUrl + "?success=true&orderId=" + commandeId + "&session_id={CHECKOUT_SESSION_ID}")
+            .setCancelUrl(checkoutCancelUrl + "?canceled=true&orderId=" + commandeId)
+            .setPaymentIntent(intent.getPaymentIntentId())
+            .build();
+
+        Session session = Session.create(params);
+        return new CheckoutSessionResponse(session.getUrl(), session.getId(), commandeId);
+    }
+
+    @Transactional
+    public PaymentStatusResponse verifyCheckoutSession(String sessionId, Long commandeId) throws StripeException {
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new BadRequestException("Checkout session id is required");
+        }
+
+        Session session = Session.retrieve(sessionId);
+        if (session.getPaymentIntent() == null) {
+            throw new BadRequestException("No payment intent linked to checkout session");
+        }
+
+        PaymentIntent intent = PaymentIntent.retrieve(session.getPaymentIntent());
+        return verifyPaymentStatusInternal(commandeId, intent);
     }
 
     @Transactional
@@ -137,6 +176,13 @@ public class PaiementService {
             .orElseThrow(() -> new BadRequestException("Payment not found for order"));
 
         PaymentIntent paymentIntent = PaymentIntent.retrieve(paiement.getStripePaymentId());
+        return verifyPaymentStatusInternal(commandeId, paymentIntent);
+    }
+
+    private PaymentStatusResponse verifyPaymentStatusInternal(Long commandeId, PaymentIntent paymentIntent) {
+        Commande commande = commandeService.getById(commandeId);
+        Paiement paiement = paiementRepository.findByCommande(commande)
+            .orElseThrow(() -> new BadRequestException("Payment not found for order"));
 
         String status = paymentIntent.getStatus();
         String message;
