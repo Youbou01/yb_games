@@ -34,7 +34,6 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Public endpoints
                 .requestMatchers("/api/auth/**").permitAll()
-                .requestMatchers("/api/paiements/webhook").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/jeux/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/genres/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/plateformes/**").permitAll()

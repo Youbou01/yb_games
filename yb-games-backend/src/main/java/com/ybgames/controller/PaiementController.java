@@ -8,23 +8,22 @@ import com.ybgames.exceptions.BadRequestException;
 import com.ybgames.service.CommandeService;
 import com.ybgames.service.PaiementService;
 import com.stripe.exception.StripeException;
-import com.stripe.model.Event;
-import com.stripe.model.PaymentIntent;
-import com.stripe.net.Webhook;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpSession;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/paiements")
+@Tag(name = "Paiements", description = "API de gestion des paiements Stripe")
 public class PaiementController {
 
     private final PaiementService paiementService;
     private final CommandeService commandeService;
-
-    @Value("${stripe.webhook-secret}")
-    private String webhookSecret;
 
     public PaiementController(PaiementService paiementService, CommandeService commandeService) {
         this.paiementService = paiementService;
@@ -32,41 +31,31 @@ public class PaiementController {
     }
 
     @PostMapping("/create-intent")
-    public ResponseEntity<PaymentIntentResponse> createPaymentIntent(@RequestParam Long commandeId, HttpSession session) throws StripeException {
+    @Operation(summary = "Créer un PaymentIntent Stripe", description = "Crée un PaymentIntent Stripe pour une commande donnée")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "PaymentIntent créé avec succès"),
+        @ApiResponse(responseCode = "400", description = "Commande invalide ou déjà payée"),
+        @ApiResponse(responseCode = "401", description = "Non authentifié")
+    })
+    public ResponseEntity<PaymentIntentResponse> createPaymentIntent(
+            @Parameter(description = "ID de la commande") @RequestParam Long commandeId,
+            HttpSession session) throws StripeException {
         validateCommandeOwnership(commandeId, session);
         return ResponseEntity.ok(paiementService.createPaymentIntent(commandeId));
     }
 
     @GetMapping("/verify/{commandeId}")
-    public ResponseEntity<PaymentStatusResponse> verifyPayment(@PathVariable Long commandeId, HttpSession session) throws StripeException {
+    @Operation(summary = "Vérifier le statut du paiement", description = "Vérifie le statut d'un paiement auprès de Stripe")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Statut récupéré avec succès"),
+        @ApiResponse(responseCode = "400", description = "Paiement non trouvé"),
+        @ApiResponse(responseCode = "401", description = "Non authentifié")
+    })
+    public ResponseEntity<PaymentStatusResponse> verifyPayment(
+            @Parameter(description = "ID de la commande") @PathVariable Long commandeId,
+            HttpSession session) throws StripeException {
         validateCommandeOwnership(commandeId, session);
         return ResponseEntity.ok(paiementService.verifyPaymentStatus(commandeId));
-    }
-
-    @PostMapping("/webhook")
-    public ResponseEntity<String> handleWebhook(@RequestBody String payload,
-                                                  @RequestHeader("Stripe-Signature") String sigHeader) {
-        try {
-            Event event = Webhook.constructEvent(payload, sigHeader, webhookSecret);
-
-            if ("payment_intent.succeeded".equals(event.getType())) {
-                PaymentIntent pi = (PaymentIntent) event.getDataObjectDeserializer()
-                    .getObject().orElse(null);
-                if (pi != null) {
-                    paiementService.handlePaymentSuccess(pi.getId(), pi.getAmount());
-                }
-            } else if ("payment_intent.payment_failed".equals(event.getType())) {
-                PaymentIntent pi = (PaymentIntent) event.getDataObjectDeserializer()
-                    .getObject().orElse(null);
-                if (pi != null) {
-                    paiementService.handlePaymentFailure(pi.getId());
-                }
-            }
-
-            return ResponseEntity.ok("OK");
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Webhook error: " + e.getMessage());
-        }
     }
 
     /**
