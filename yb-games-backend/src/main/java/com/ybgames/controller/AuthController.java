@@ -1,6 +1,7 @@
 package com.ybgames.controller;
 
 import com.ybgames.dto.LoginRequest;
+import com.ybgames.dto.GoogleAuthRequest;
 import com.ybgames.dto.SignupRequest;
 import com.ybgames.dto.UserResponse;
 import com.ybgames.service.AuthService;
@@ -38,6 +39,22 @@ public class AuthController {
     @PostMapping("/manager")
     public ResponseEntity<UserResponse> managerLogin(@Valid @RequestBody LoginRequest request, HttpSession session) {
         UserResponse user = authService.managerLogin(request);
+        session.setAttribute("userId", user.getId());
+        session.setAttribute("userRole", user.getRole().name());
+        return ResponseEntity.ok(user);
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<UserResponse> googleLogin(@Valid @RequestBody GoogleAuthRequest request, HttpSession session) {
+        UserResponse user = authService.loginWithGoogleToken(request.getIdToken());
+        session.setAttribute("userId", user.getId());
+        session.setAttribute("userRole", user.getRole().name());
+        return ResponseEntity.ok(user);
+    }
+
+    @PostMapping("/dev-login")
+    public ResponseEntity<UserResponse> devLogin(@RequestParam String email, HttpSession session) {
+        UserResponse user = authService.devLoginByEmail(email);
         session.setAttribute("userId", user.getId());
         session.setAttribute("userRole", user.getRole().name());
         return ResponseEntity.ok(user);

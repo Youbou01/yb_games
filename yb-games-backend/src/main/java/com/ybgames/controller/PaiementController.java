@@ -2,11 +2,16 @@ package com.ybgames.controller;
 
 import com.ybgames.dto.PaymentIntentResponse;
 import com.ybgames.dto.PaymentStatusResponse;
+import com.ybgames.entities.Commande;
+import com.ybgames.entities.enums.Role;
+import com.ybgames.exceptions.BadRequestException;
+import com.ybgames.service.CommandeService;
 import com.ybgames.service.PaiementService;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
 import com.stripe.model.PaymentIntent;
 import com.stripe.net.Webhook;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -16,16 +21,19 @@ import org.springframework.web.bind.annotation.*;
 public class PaiementController {
 
     private final PaiementService paiementService;
+    private final CommandeService commandeService;
 
     @Value("${stripe.webhook-secret}")
     private String webhookSecret;
 
-    public PaiementController(PaiementService paiementService) {
+    public PaiementController(PaiementService paiementService, CommandeService commandeService) {
         this.paiementService = paiementService;
+        this.commandeService = commandeService;
     }
 
     @PostMapping("/create-intent")
-    public ResponseEntity<PaymentIntentResponse> createPaymentIntent(@RequestParam Long commandeId) throws StripeException {
+    public ResponseEntity<PaymentIntentResponse> createPaymentIntent(@RequestParam Long commandeId, HttpSession session) throws StripeException {
+        validateCommandeAccess(commandeId, session);
         return ResponseEntity.ok(paiementService.createPaymentIntent(commandeId));
     }
 
@@ -34,7 +42,8 @@ public class PaiementController {
      * Call this from frontend after payment completion to verify status
      */
     @GetMapping("/verify/{commandeId}")
-    public ResponseEntity<PaymentStatusResponse> verifyPayment(@PathVariable Long commandeId) throws StripeException {
+    public ResponseEntity<PaymentStatusResponse> verifyPayment(@PathVariable Long commandeId, HttpSession session) throws StripeException {
+        validateCommandeAccess(commandeId, session);
         return ResponseEntity.ok(paiementService.verifyPaymentStatus(commandeId));
     }
 
@@ -61,6 +70,25 @@ public class PaiementController {
             return ResponseEntity.ok("OK");
         } catch (Exception e) {
             return ResponseEntity.badRequest().body("Webhook error: " + e.getMessage());
+        }
+    }
+
+    private void validateCommandeAccess(Long commandeId, HttpSession session) {
+        Long sessionUserId = (Long) session.getAttribute("userId");
+        String role = (String) session.getAttribute("userRole");
+
+        if (sessionUserId == null || role == null) {
+            throw new BadRequestException("You must be logged in");
+        }
+
+        if (Role.MANAGER.name().equals(role)) {
+            return;
+        }
+
+        Commande commande = commandeService.getById(commandeId);
+        Long ownerId = commande.getClient() != null ? commande.getClient().getId() : null;
+        if (!Role.CLIENT.name().equals(role) || ownerId == null || !ownerId.equals(sessionUserId)) {
+            throw new BadRequestException("Access denied for this order");
         }
     }
 }
