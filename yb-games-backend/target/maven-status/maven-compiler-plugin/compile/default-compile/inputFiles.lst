@@ -11,6 +11,7 @@
 /home/runner/work/yb_games/yb_games/yb-games-backend/src/main/java/com/ybgames/controller/JeuController.java
 /home/runner/work/yb_games/yb_games/yb-games-backend/src/main/java/com/ybgames/controller/PaiementController.java
 /home/runner/work/yb_games/yb_games/yb-games-backend/src/main/java/com/ybgames/controller/PlateformeController.java
+/home/runner/work/yb_games/yb_games/yb-games-backend/src/main/java/com/ybgames/dto/CheckoutSessionResponse.java
 /home/runner/work/yb_games/yb_games/yb-games-backend/src/main/java/com/ybgames/dto/CreateCommandeRequest.java
 /home/runner/work/yb_games/yb_games/yb-games-backend/src/main/java/com/ybgames/dto/DashboardStats.java
 /home/runner/work/yb_games/yb_games/yb-games-backend/src/main/java/com/ybgames/dto/JeuRequest.java
