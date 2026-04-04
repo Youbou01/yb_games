@@ -4,6 +4,7 @@ import com.ybgames.entities.Commande;
 import com.ybgames.entities.Paiement;
 import com.ybgames.entities.enums.StatutPaiement;
 import com.ybgames.dto.PaymentIntentResponse;
+import com.ybgames.dto.PaymentStatusResponse;
 import com.ybgames.repository.PaiementRepository;
 import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
@@ -98,5 +99,56 @@ public class PaiementService {
             paiement.setStatut(StatutPaiement.ECHOUE);
             paiementRepository.save(paiement);
         });
+    }
+
+    /**
+     * Verify payment status by checking with Stripe API directly
+     * This is an alternative to webhooks - call this from frontend after payment completion
+     */
+    @Transactional
+    public PaymentStatusResponse verifyPaymentStatus(Long commandeId) throws StripeException {
+        Commande commande = commandeService.getById(commandeId);
+
+        // Find the payment record for this order
+        Paiement paiement = paiementRepository.findByCommande(commande)
+            .orElseThrow(() -> new IllegalStateException("Payment not found for order"));
+
+        // Retrieve the latest status from Stripe
+        PaymentIntent paymentIntent = PaymentIntent.retrieve(paiement.getStripePaymentId());
+
+        String status = paymentIntent.getStatus();
+        String message;
+
+        // Update local payment status based on Stripe status
+        switch (status) {
+            case "succeeded":
+                if (paiement.getStatut() != StatutPaiement.VALIDE) {
+                    handlePaymentSuccess(paiement.getStripePaymentId(), paymentIntent.getAmount());
+                }
+                message = "Payment successful";
+                break;
+            case "processing":
+                message = "Payment is being processed";
+                break;
+            case "requires_payment_method":
+                if (paiement.getStatut() != StatutPaiement.ECHOUE) {
+                    handlePaymentFailure(paiement.getStripePaymentId());
+                }
+                message = "Payment failed - please try again";
+                break;
+            case "requires_action":
+                message = "Payment requires additional action";
+                break;
+            default:
+                message = "Payment status: " + status;
+        }
+
+        return new PaymentStatusResponse(
+            status,
+            paiement.getStripePaymentId(),
+            commandeId,
+            paiement.getMontant(),
+            message
+        );
     }
 }

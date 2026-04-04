@@ -1,6 +1,7 @@
 package com.ybgames.controller;
 
 import com.ybgames.dto.PaymentIntentResponse;
+import com.ybgames.dto.PaymentStatusResponse;
 import com.ybgames.service.PaiementService;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
@@ -26,6 +27,15 @@ public class PaiementController {
     @PostMapping("/create-intent")
     public ResponseEntity<PaymentIntentResponse> createPaymentIntent(@RequestParam Long commandeId) throws StripeException {
         return ResponseEntity.ok(paiementService.createPaymentIntent(commandeId));
+    }
+
+    /**
+     * Check payment status without webhook (alternative to webhook)
+     * Call this from frontend after payment completion to verify status
+     */
+    @GetMapping("/verify/{commandeId}")
+    public ResponseEntity<PaymentStatusResponse> verifyPayment(@PathVariable Long commandeId) throws StripeException {
+        return ResponseEntity.ok(paiementService.verifyPaymentStatus(commandeId));
     }
 
     @PostMapping("/webhook")
