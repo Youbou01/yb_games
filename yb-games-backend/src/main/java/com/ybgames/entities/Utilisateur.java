@@ -13,15 +13,16 @@ public abstract class Utilisateur {
     @SequenceGenerator(name = "utilisateur_seq", sequenceName = "utilisateur_seq", allocationSize = 1)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 100)
     private String nom;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 100)
     private String prenom;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false, unique = true, length = 255)
     private String email;
 
+    @Column(nullable = false, length = 255)
     private String motDePasse;
 
     @Enumerated(EnumType.STRING)

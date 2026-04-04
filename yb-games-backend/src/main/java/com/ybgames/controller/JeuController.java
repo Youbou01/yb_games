@@ -3,6 +3,7 @@ package com.ybgames.controller;
 import com.ybgames.dto.JeuRequest;
 import com.ybgames.entities.Jeu;
 import com.ybgames.service.JeuService;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -37,12 +38,12 @@ public class JeuController {
     }
 
     @PostMapping
-    public ResponseEntity<Jeu> create(@RequestBody JeuRequest request) {
+    public ResponseEntity<Jeu> create(@Valid @RequestBody JeuRequest request) {
         return ResponseEntity.ok(jeuService.create(request));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Jeu> update(@PathVariable Long id, @RequestBody JeuRequest request) {
+    public ResponseEntity<Jeu> update(@PathVariable Long id, @Valid @RequestBody JeuRequest request) {
         return ResponseEntity.ok(jeuService.update(id, request));
     }
 

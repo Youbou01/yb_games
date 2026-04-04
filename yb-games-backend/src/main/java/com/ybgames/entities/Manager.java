@@ -7,7 +7,7 @@ import jakarta.persistence.*;
 @Table(name = "managers")
 public class Manager extends Utilisateur {
 
-    @Column(unique = true)
+    @Column(nullable = false, unique = true, length = 50)
     private String matricule;
 
     public Manager() {}

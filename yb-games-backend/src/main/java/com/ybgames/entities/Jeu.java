@@ -17,20 +17,23 @@ public class Jeu {
     private Long id;
 
     @NotBlank
-    @Column(nullable = false)
+    @Column(nullable = false, length = 255)
     private String titre;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(columnDefinition = "TEXT", nullable = false)
     private String description;
 
+    @Column(length = 500)
     private String imageUrl;
 
     @Positive
     @Column(nullable = false)
     private Double prix;
 
+    @Column(nullable = false)
     private LocalDate dateDeParution;
 
+    @Column(length = 150)
     private String editeur;
 
     @PositiveOrZero

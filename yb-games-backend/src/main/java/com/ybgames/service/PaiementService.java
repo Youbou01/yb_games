@@ -40,6 +40,11 @@ public class PaiementService {
     public PaymentIntentResponse createPaymentIntent(Long commandeId) throws StripeException {
         Commande commande = commandeService.getById(commandeId);
 
+        // Validate order status
+        if (commande.getStatut() != com.ybgames.entities.enums.StatutCommande.EN_ATTENTE) {
+            throw new IllegalStateException("Order already processed");
+        }
+
         // Amount in cents
         long amountInCents = Math.round(commande.getTotal() * 100);
 
@@ -47,6 +52,7 @@ public class PaiementService {
             .setAmount(amountInCents)
             .setCurrency("eur")
             .putMetadata("commande_id", commandeId.toString())
+            .setIdempotencyKey("order_" + commandeId)
             .setAutomaticPaymentMethods(
                 PaymentIntentCreateParams.AutomaticPaymentMethods.builder()
                     .setEnabled(true)
@@ -65,8 +71,14 @@ public class PaiementService {
     }
 
     @Transactional
-    public void handlePaymentSuccess(String stripePaymentId) {
+    public void handlePaymentSuccess(String stripePaymentId, Long amount) {
         paiementRepository.findByStripePaymentId(stripePaymentId).ifPresent(paiement -> {
+            // Validate payment amount matches order total
+            long expectedAmount = Math.round(paiement.getMontant() * 100);
+            if (amount != null && !amount.equals(expectedAmount)) {
+                throw new IllegalStateException("Payment amount mismatch");
+            }
+
             paiement.setStatut(StatutPaiement.VALIDE);
             paiementRepository.save(paiement);
 

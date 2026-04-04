@@ -9,6 +9,7 @@ import java.util.List;
 @Table(name = "clients")
 public class Client extends Utilisateur {
 
+    @Column(length = 500)
     private String adresseLivraison;
 
     public Client() {}

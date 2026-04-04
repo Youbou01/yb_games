@@ -5,6 +5,7 @@ import com.ybgames.dto.SignupRequest;
 import com.ybgames.dto.UserResponse;
 import com.ybgames.service.AuthService;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,7 +20,7 @@ public class AuthController {
     }
 
     @PostMapping("/signup")
-    public ResponseEntity<UserResponse> signup(@RequestBody SignupRequest request, HttpSession session) {
+    public ResponseEntity<UserResponse> signup(@Valid @RequestBody SignupRequest request, HttpSession session) {
         UserResponse user = authService.signup(request);
         session.setAttribute("userId", user.getId());
         session.setAttribute("userRole", user.getRole().name());
@@ -27,7 +28,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<UserResponse> login(@RequestBody LoginRequest request, HttpSession session) {
+    public ResponseEntity<UserResponse> login(@Valid @RequestBody LoginRequest request, HttpSession session) {
         UserResponse user = authService.login(request);
         session.setAttribute("userId", user.getId());
         session.setAttribute("userRole", user.getRole().name());
@@ -35,7 +36,7 @@ public class AuthController {
     }
 
     @PostMapping("/manager")
-    public ResponseEntity<UserResponse> managerLogin(@RequestBody LoginRequest request, HttpSession session) {
+    public ResponseEntity<UserResponse> managerLogin(@Valid @RequestBody LoginRequest request, HttpSession session) {
         UserResponse user = authService.managerLogin(request);
         session.setAttribute("userId", user.getId());
         session.setAttribute("userRole", user.getRole().name());

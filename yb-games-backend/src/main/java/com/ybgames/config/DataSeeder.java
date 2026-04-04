@@ -6,6 +6,7 @@ import com.ybgames.repository.*;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import java.time.LocalDate;
 import java.util.Set;
 
@@ -14,7 +15,8 @@ public class DataSeeder {
 
     @Bean
     public CommandLineRunner seedData(GenreRepository genreRepo, PlateformeRepository platRepo,
-                                       JeuRepository jeuRepo, ManagerRepository managerRepo) {
+                                       JeuRepository jeuRepo, ManagerRepository managerRepo,
+                                       PasswordEncoder passwordEncoder) {
         return args -> {
             if (genreRepo.count() > 0) return; // Already seeded
 
@@ -99,7 +101,7 @@ public class DataSeeder {
 
             // Pre-seeded Manager account
             // Credentials: manager@ybgames.com / admin123
-            Manager mgr = new Manager("Admin", "YBGames", "manager@ybgames.com", "admin123", "MGR-001");
+            Manager mgr = new Manager("Admin", "YBGames", "manager@ybgames.com", passwordEncoder.encode("admin123"), "MGR-001");
             mgr.setRole(Role.MANAGER);
             managerRepo.save(mgr);
         };

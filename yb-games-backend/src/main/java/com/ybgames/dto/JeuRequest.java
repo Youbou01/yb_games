@@ -1,16 +1,41 @@
 package com.ybgames.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 import java.util.Set;
 
 public class JeuRequest {
+    @NotBlank(message = "Le titre est obligatoire")
+    @Size(max = 255, message = "Le titre ne peut pas dépasser 255 caractères")
     private String titre;
+
+    @NotBlank(message = "La description est obligatoire")
     private String description;
+
+    @Size(max = 500, message = "L'URL de l'image ne peut pas dépasser 500 caractères")
     private String imageUrl;
+
+    @NotNull(message = "Le prix est obligatoire")
+    @Positive(message = "Le prix doit être positif")
     private Double prix;
+
+    @NotBlank(message = "La date de parution est obligatoire")
     private String dateDeParution;
+
+    @Size(max = 150, message = "Le nom de l'éditeur ne peut pas dépasser 150 caractères")
     private String editeur;
+
+    @NotNull(message = "La quantité en stock est obligatoire")
+    @PositiveOrZero(message = "La quantité en stock doit être positive ou zéro")
     private Integer quantiteEnStock;
+
+    @NotNull(message = "Les genres sont obligatoires")
     private Set<Long> genreIds;
+
+    @NotNull(message = "Les plateformes sont obligatoires")
     private Set<Long> plateformeIds;
 
     public String getTitre() { return titre; }
