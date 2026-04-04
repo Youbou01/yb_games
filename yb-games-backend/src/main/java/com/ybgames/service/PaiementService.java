@@ -2,9 +2,11 @@ package com.ybgames.service;
 
 import com.ybgames.entities.Commande;
 import com.ybgames.entities.Paiement;
+import com.ybgames.entities.enums.StatutCommande;
 import com.ybgames.entities.enums.StatutPaiement;
 import com.ybgames.dto.PaymentIntentResponse;
 import com.ybgames.dto.PaymentStatusResponse;
+import com.ybgames.exceptions.BadRequestException;
 import com.ybgames.repository.PaiementRepository;
 import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
@@ -43,8 +45,29 @@ public class PaiementService {
         Commande commande = commandeService.getById(commandeId);
 
         // Validate order status
-        if (commande.getStatut() != com.ybgames.entities.enums.StatutCommande.EN_ATTENTE) {
+        if (commande.getStatut() != StatutCommande.EN_ATTENTE) {
             throw new IllegalStateException("Order already processed");
+        }
+
+        if (commande.getTotal() == null || commande.getTotal() <= 0) {
+            throw new BadRequestException("Order total must be greater than zero");
+        }
+
+        Paiement existingPayment = paiementRepository.findByCommande(commande).orElse(null);
+        if (existingPayment != null) {
+            PaymentIntent existingIntent = PaymentIntent.retrieve(existingPayment.getStripePaymentId());
+            String existingStatus = existingIntent.getStatus();
+
+            if ("succeeded".equals(existingStatus)) {
+                if (existingPayment.getStatut() != StatutPaiement.VALIDE) {
+                    handlePaymentSuccess(existingPayment.getStripePaymentId(), existingIntent.getAmount());
+                }
+                throw new IllegalStateException("Order already paid");
+            }
+
+            if (!"canceled".equals(existingStatus) && !"requires_payment_method".equals(existingStatus)) {
+                return new PaymentIntentResponse(existingIntent.getClientSecret(), stripePublishableKey, commandeId);
+            }
         }
 
         // Amount in cents
@@ -68,37 +91,49 @@ public class PaiementService {
 
         PaymentIntent paymentIntent = PaymentIntent.create(params, requestOptions);
 
-        // Create payment record
-        Paiement paiement = new Paiement(paymentIntent.getId(), commande.getTotal(), commande);
-        paiement.setStatut(StatutPaiement.EN_ATTENTE);
-        paiementRepository.save(paiement);
+        if (existingPayment == null) {
+            // Create payment record
+            Paiement paiement = new Paiement(paymentIntent.getId(), commande.getTotal(), commande);
+            paiement.setStatut(StatutPaiement.EN_ATTENTE);
+            commande.setPaiement(paiement);
+            paiementRepository.save(paiement);
+        } else {
+            // Reuse existing payment row and update Stripe reference
+            existingPayment.setStripePaymentId(paymentIntent.getId());
+            existingPayment.setMontant(commande.getTotal());
+            existingPayment.setStatut(StatutPaiement.EN_ATTENTE);
+            paiementRepository.save(existingPayment);
+        }
 
         return new PaymentIntentResponse(paymentIntent.getClientSecret(), stripePublishableKey, commandeId);
     }
 
     @Transactional
     public void handlePaymentSuccess(String stripePaymentId, Long amount) {
-        paiementRepository.findByStripePaymentId(stripePaymentId).ifPresent(paiement -> {
-            // Validate payment amount matches order total
-            long expectedAmount = Math.round(paiement.getMontant() * 100);
-            if (amount != null && !amount.equals(expectedAmount)) {
-                throw new IllegalStateException("Payment amount mismatch");
-            }
+        Paiement paiement = paiementRepository.findByStripePaymentId(stripePaymentId)
+            .orElseThrow(() -> new BadRequestException("Payment not found"));
 
+        // Validate payment amount matches order total
+        long expectedAmount = Math.round(paiement.getMontant() * 100);
+        if (amount != null && !amount.equals(expectedAmount)) {
+            throw new IllegalStateException("Payment amount mismatch");
+        }
+
+        if (paiement.getStatut() != StatutPaiement.VALIDE) {
             paiement.setStatut(StatutPaiement.VALIDE);
             paiementRepository.save(paiement);
 
             // Validate the order (decrement stock, generate invoice)
             commandeService.validateAndPay(paiement.getCommande().getId());
-        });
+        }
     }
 
     @Transactional
     public void handlePaymentFailure(String stripePaymentId) {
-        paiementRepository.findByStripePaymentId(stripePaymentId).ifPresent(paiement -> {
-            paiement.setStatut(StatutPaiement.ECHOUE);
-            paiementRepository.save(paiement);
-        });
+        Paiement paiement = paiementRepository.findByStripePaymentId(stripePaymentId)
+            .orElseThrow(() -> new BadRequestException("Payment not found"));
+        paiement.setStatut(StatutPaiement.ECHOUE);
+        paiementRepository.save(paiement);
     }
 
     /**

@@ -4,7 +4,6 @@ import com.ybgames.dto.LoginRequest;
 import com.ybgames.dto.SignupRequest;
 import com.ybgames.dto.UserResponse;
 import com.ybgames.entities.Client;
-import com.ybgames.entities.Manager;
 import com.ybgames.entities.Utilisateur;
 import com.ybgames.entities.enums.Role;
 import com.ybgames.exceptions.BadRequestException;
@@ -83,6 +82,22 @@ public class AuthService {
         Utilisateur user = utilisateurRepository.findById(id)
             .orElseThrow(() -> new BadRequestException("Utilisateur non trouvé"));
         return toUserResponse(user);
+    }
+
+    @Transactional(readOnly = true)
+    public UserResponse devLoginByEmail(String email) {
+        Utilisateur user = utilisateurRepository.findByEmail(email)
+            .orElseThrow(() -> new BadRequestException("Utilisateur non trouvé"));
+        return toUserResponse(user);
+    }
+
+    @Transactional
+    public UserResponse loginWithGoogleToken(String idToken) {
+        if (idToken == null || idToken.isBlank()) {
+            throw new BadRequestException("Token Google invalide");
+        }
+
+        throw new BadRequestException("Google OAuth non configuré. Utilisez la connexion de test.");
     }
 
     private UserResponse toUserResponse(Utilisateur user) {

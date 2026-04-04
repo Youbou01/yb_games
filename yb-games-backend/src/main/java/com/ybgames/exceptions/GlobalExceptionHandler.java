@@ -1,5 +1,6 @@
 package com.ybgames.exceptions;
 
+import com.stripe.exception.StripeException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -28,6 +29,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ImmutableOrderException.class)
     public ResponseEntity<Map<String, Object>> handleImmutableOrder(ImmutableOrderException ex) {
         return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String, Object>> handleIllegalState(IllegalStateException ex) {
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(StripeException.class)
+    public ResponseEntity<Map<String, Object>> handleStripe(StripeException ex) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Stripe error: " + ex.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
