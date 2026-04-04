@@ -114,13 +114,17 @@ public class PaiementService {
 
     @Transactional
     public CheckoutSessionResponse createCheckoutSession(Long commandeId) throws StripeException {
-        PaymentIntentResponse intent = createPaymentIntent(commandeId);
+        createPaymentIntent(commandeId);
 
         SessionCreateParams params = SessionCreateParams.builder()
             .setMode(SessionCreateParams.Mode.PAYMENT)
             .setSuccessUrl(checkoutSuccessUrl + "?success=true&orderId=" + commandeId + "&session_id={CHECKOUT_SESSION_ID}")
             .setCancelUrl(checkoutCancelUrl + "?canceled=true&orderId=" + commandeId)
-            .putExtraParam("payment_intent", intent.getPaymentIntentId())
+            .setPaymentIntentData(
+                SessionCreateParams.PaymentIntentData.builder()
+                    .putMetadata("commande_id", commandeId.toString())
+                    .build()
+            )
             .build();
 
         Session session = Session.create(params);
@@ -138,6 +142,7 @@ public class PaiementService {
             throw new BadRequestException("No payment intent linked to checkout session");
         }
 
+        syncPaymentIntentForCommande(commandeId, session.getPaymentIntent());
         PaymentIntent intent = PaymentIntent.retrieve(session.getPaymentIntent());
         return verifyPaymentStatusInternal(commandeId, intent);
     }
@@ -211,5 +216,16 @@ public class PaiementService {
         }
 
         return new PaymentStatusResponse(status, paiement.getStripePaymentId(), commandeId, paiement.getMontant(), message);
+    }
+
+    private void syncPaymentIntentForCommande(Long commandeId, String stripePaymentId) {
+        Commande commande = commandeService.getById(commandeId);
+        Paiement paiement = paiementRepository.findByCommande(commande)
+            .orElseThrow(() -> new BadRequestException("Payment not found for order"));
+
+        if (!stripePaymentId.equals(paiement.getStripePaymentId())) {
+            paiement.setStripePaymentId(stripePaymentId);
+            paiementRepository.save(paiement);
+        }
     }
 }
