@@ -120,7 +120,7 @@ public class PaiementService {
             .setMode(SessionCreateParams.Mode.PAYMENT)
             .setSuccessUrl(checkoutSuccessUrl + "?success=true&orderId=" + commandeId + "&session_id={CHECKOUT_SESSION_ID}")
             .setCancelUrl(checkoutCancelUrl + "?canceled=true&orderId=" + commandeId)
-            .setPaymentIntent(intent.getPaymentIntentId())
+            .putExtraParam("payment_intent", intent.getPaymentIntentId())
             .build();
 
         Session session = Session.create(params);
