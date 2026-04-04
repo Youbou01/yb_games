@@ -129,7 +129,7 @@ public class PaiementService {
 
     @Transactional
     public PaymentStatusResponse verifyCheckoutSession(String sessionId, Long commandeId) throws StripeException {
-        if (sessionId == null || sessionId.isBlank()) {
+        if (sessionId == null || sessionId.trim().isEmpty()) {
             throw new BadRequestException("Checkout session id is required");
         }
 

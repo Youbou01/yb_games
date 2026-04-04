@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, signal, OnInit, OnDestroy, HostListener } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -814,11 +814,22 @@ export class DashboardComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.loadAll();
     this.loadManagedGames();
-    this.refreshSubscription = interval(30000).subscribe(() => this.loadAll());
+    this.startAutoRefresh();
   }
 
   ngOnDestroy(): void {
     this.refreshSubscription?.unsubscribe();
+  }
+
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    if (document.hidden) {
+      this.refreshSubscription?.unsubscribe();
+      this.refreshSubscription = undefined;
+    } else {
+      this.loadAll();
+      this.startAutoRefresh();
+    }
   }
 
   loadAll(): void {
@@ -935,7 +946,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   saveGame(): void {
     this.crudMessage.set('');
     this.crudError.set('');
-    if (!this.form.titre || !this.form.description || !this.form.dateDeParution || this.form.prix <= 0) {
+    if (!this.form.titre || !this.form.description || !this.form.dateDeParution || this.form.prix === null || this.form.prix === undefined || this.form.prix <= 0) {
       this.crudError.set('Veuillez renseigner les champs obligatoires (titre, description, date, prix).');
       return;
     }
@@ -1014,5 +1025,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
       genreIds: [],
       plateformeIds: []
     };
+  }
+
+  private startAutoRefresh(): void {
+    if (this.refreshSubscription) {
+      return;
+    }
+    this.refreshSubscription = interval(60000).subscribe(() => {
+      if (!document.hidden) {
+        this.loadAll();
+      }
+    });
   }
 }
