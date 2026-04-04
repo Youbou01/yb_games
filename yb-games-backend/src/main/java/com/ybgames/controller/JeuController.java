@@ -3,6 +3,11 @@ package com.ybgames.controller;
 import com.ybgames.dto.JeuRequest;
 import com.ybgames.entities.Jeu;
 import com.ybgames.service.JeuService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +17,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/jeux")
+@Tag(name = "Jeux", description = "API de gestion du catalogue de jeux")
 public class JeuController {
 
     private final JeuService jeuService;
@@ -21,14 +27,18 @@ public class JeuController {
     }
 
     @GetMapping
+    @Operation(summary = "Rechercher des jeux", description = "Rechercher et filtrer le catalogue de jeux")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Liste de jeux retournée avec succès")
+    })
     public ResponseEntity<Page<Jeu>> getAll(
-            @RequestParam(required = false) String search,
-            @RequestParam(required = false) Long genreId,
-            @RequestParam(required = false) Long plateformeId,
-            @RequestParam(required = false) Double prixMin,
-            @RequestParam(required = false) Double prixMax,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "12") int size) {
+            @Parameter(description = "Terme de recherche") @RequestParam(required = false) String search,
+            @Parameter(description = "ID du genre") @RequestParam(required = false) Long genreId,
+            @Parameter(description = "ID de la plateforme") @RequestParam(required = false) Long plateformeId,
+            @Parameter(description = "Prix minimum") @RequestParam(required = false) Double prixMin,
+            @Parameter(description = "Prix maximum") @RequestParam(required = false) Double prixMax,
+            @Parameter(description = "Numéro de page") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Taille de la page") @RequestParam(defaultValue = "12") int size) {
         return ResponseEntity.ok(jeuService.searchGames(search, genreId, plateformeId, prixMin, prixMax, page, size));
     }
 
