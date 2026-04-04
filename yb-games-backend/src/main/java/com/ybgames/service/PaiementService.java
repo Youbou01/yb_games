@@ -114,7 +114,13 @@ public class PaiementService {
 
     @Transactional
     public CheckoutSessionResponse createCheckoutSession(Long commandeId) throws StripeException {
-        createPaymentIntent(commandeId);
+        Commande commande = commandeService.getById(commandeId);
+        if (commande.getStatut() != StatutCommande.EN_ATTENTE) {
+            throw new BadRequestException("Order already processed");
+        }
+        if (commande.getTotal() == null || commande.getTotal() <= 0) {
+            throw new BadRequestException("Order total must be greater than zero");
+        }
 
         SessionCreateParams params = SessionCreateParams.builder()
             .setMode(SessionCreateParams.Mode.PAYMENT)
@@ -128,6 +134,7 @@ public class PaiementService {
             .build();
 
         Session session = Session.create(params);
+        syncPaymentIntentForCommande(commandeId, session.getPaymentIntent());
         return new CheckoutSessionResponse(session.getUrl(), session.getId(), commandeId);
     }
 
