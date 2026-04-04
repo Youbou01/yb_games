@@ -767,7 +767,7 @@ import { interval, Subscription } from 'rxjs';
     }
   `]
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
   private dashboardService = inject(DashboardService);
   gameService = inject(GameService);
 
@@ -814,7 +814,7 @@ export class DashboardComponent implements OnInit {
   ngOnInit(): void {
     this.loadAll();
     this.loadManagedGames();
-    this.refreshSubscription = interval(15000).subscribe(() => this.loadAll());
+    this.refreshSubscription = interval(30000).subscribe(() => this.loadAll());
   }
 
   ngOnDestroy(): void {
