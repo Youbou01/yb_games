@@ -19,6 +19,7 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Objects;
 
 @Service
 public class PaiementService {
@@ -126,6 +127,22 @@ public class PaiementService {
             .setMode(SessionCreateParams.Mode.PAYMENT)
             .setSuccessUrl(checkoutSuccessUrl + "?success=true&orderId=" + commandeId + "&session_id={CHECKOUT_SESSION_ID}")
             .setCancelUrl(checkoutCancelUrl + "?canceled=true&orderId=" + commandeId)
+            .addLineItem(
+                SessionCreateParams.LineItem.builder()
+                    .setQuantity(1L)
+                    .setPriceData(
+                        SessionCreateParams.LineItem.PriceData.builder()
+                            .setCurrency("eur")
+                            .setUnitAmount(Math.round(commande.getTotal() * 100))
+                            .setProductData(
+                                SessionCreateParams.LineItem.PriceData.ProductData.builder()
+                                    .setName("Order #" + commandeId)
+                                    .build()
+                            )
+                            .build()
+                    )
+                    .build()
+            )
             .setPaymentIntentData(
                 SessionCreateParams.PaymentIntentData.builder()
                     .putMetadata("commande_id", commandeId.toString())
@@ -134,7 +151,9 @@ public class PaiementService {
             .build();
 
         Session session = Session.create(params);
-        syncPaymentIntentForCommande(commandeId, session.getPaymentIntent());
+        if (session.getPaymentIntent() != null) {
+            syncPaymentIntentForCommande(commandeId, session.getPaymentIntent());
+        }
         return new CheckoutSessionResponse(session.getUrl(), session.getId(), commandeId);
     }
 
@@ -227,11 +246,22 @@ public class PaiementService {
 
     private void syncPaymentIntentForCommande(Long commandeId, String stripePaymentId) {
         Commande commande = commandeService.getById(commandeId);
-        Paiement paiement = paiementRepository.findByCommande(commande)
-            .orElseThrow(() -> new BadRequestException("Payment not found for order"));
+        Paiement paiement = paiementRepository.findByCommande(commande).orElse(null);
 
-        if (!stripePaymentId.equals(paiement.getStripePaymentId())) {
+        if (paiement == null) {
+            paiement = new Paiement(stripePaymentId, commande.getTotal(), commande);
+            paiement.setStatut(StatutPaiement.EN_ATTENTE);
+            commande.setPaiement(paiement);
+            paiementRepository.save(paiement);
+            return;
+        }
+
+        if (!Objects.equals(stripePaymentId, paiement.getStripePaymentId())) {
             paiement.setStripePaymentId(stripePaymentId);
+            paiement.setMontant(commande.getTotal());
+            if (paiement.getStatut() == null) {
+                paiement.setStatut(StatutPaiement.EN_ATTENTE);
+            }
             paiementRepository.save(paiement);
         }
     }
