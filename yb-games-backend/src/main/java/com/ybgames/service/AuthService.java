@@ -10,6 +10,7 @@ import com.ybgames.entities.enums.Role;
 import com.ybgames.exceptions.BadRequestException;
 import com.ybgames.repository.ClientRepository;
 import com.ybgames.repository.UtilisateurRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,10 +19,12 @@ public class AuthService {
 
     private final UtilisateurRepository utilisateurRepository;
     private final ClientRepository clientRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public AuthService(UtilisateurRepository utilisateurRepository, ClientRepository clientRepository) {
+    public AuthService(UtilisateurRepository utilisateurRepository, ClientRepository clientRepository, PasswordEncoder passwordEncoder) {
         this.utilisateurRepository = utilisateurRepository;
         this.clientRepository = clientRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional
@@ -31,11 +34,13 @@ public class AuthService {
             throw new BadRequestException("Cet email est déjà utilisé");
         }
 
+        String hashedPassword = passwordEncoder.encode(request.getMotDePasse());
+
         Client client = new Client(
             request.getNom(),
             request.getPrenom(),
             request.getEmail(),
-            request.getMotDePasse(),
+            hashedPassword,
             null
         );
         clientRepository.save(client);
@@ -51,7 +56,7 @@ public class AuthService {
             throw new BadRequestException("Email ou mot de passe incorrect");
         }
 
-        if (!request.getMotDePasse().equals(user.getMotDePasse())) {
+        if (!passwordEncoder.matches(request.getMotDePasse(), user.getMotDePasse())) {
             throw new BadRequestException("Email ou mot de passe incorrect");
         }
 
@@ -67,7 +72,7 @@ public class AuthService {
             throw new BadRequestException("Email ou mot de passe incorrect");
         }
 
-        if (!request.getMotDePasse().equals(user.getMotDePasse())) {
+        if (!passwordEncoder.matches(request.getMotDePasse(), user.getMotDePasse())) {
             throw new BadRequestException("Email ou mot de passe incorrect");
         }
 

@@ -41,8 +41,14 @@ export class AuthService {
 
   logout(): void {
     this.http.post<void>(`${this.apiUrl}/logout`, null).subscribe({
-      next: () => this.currentUser.set(null),
-      error: () => this.currentUser.set(null)
+      next: () => {
+        this.currentUser.set(null);
+        sessionStorage.clear();
+      },
+      error: () => {
+        this.currentUser.set(null);
+        sessionStorage.clear();
+      }
     });
   }
 }

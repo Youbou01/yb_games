@@ -38,7 +38,7 @@ public class PaiementController {
                 PaymentIntent pi = (PaymentIntent) event.getDataObjectDeserializer()
                     .getObject().orElse(null);
                 if (pi != null) {
-                    paiementService.handlePaymentSuccess(pi.getId());
+                    paiementService.handlePaymentSuccess(pi.getId(), pi.getAmount());
                 }
             } else if ("payment_intent.payment_failed".equals(event.getType())) {
                 PaymentIntent pi = (PaymentIntent) event.getDataObjectDeserializer()
