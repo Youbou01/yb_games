@@ -1,5 +1,5 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
 import { CartService } from '../../core/services/cart.service';
 import { OrderService } from '../../core/services/order.service';
@@ -429,18 +429,35 @@ import { AuthService } from '../../core/services/auth.service';
     }
   `]
 })
-export class CheckoutComponent {
+export class CheckoutComponent implements OnInit {
   cart = inject(CartService);
   private orderService = inject(OrderService);
   private paymentService = inject(PaymentService);
   private auth = inject(AuthService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   processing = signal(false);
   error = signal('');
   orderSuccess = signal(false);
   orderId = signal<number | null>(null);
   deliveryAddress = signal('');
+
+  ngOnInit(): void {
+    // Check if we're returning from a successful payment
+    this.route.queryParams.subscribe(params => {
+      if (params['success'] === 'true' && params['orderId']) {
+        this.orderId.set(+params['orderId']);
+        this.orderSuccess.set(true);
+        // Clear query params to prevent showing success on refresh
+        this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: {},
+          replaceUrl: true
+        });
+      }
+    });
+  }
 
   onAddressInput(event: Event): void {
     this.deliveryAddress.set((event.target as HTMLTextAreaElement).value);
@@ -471,11 +488,12 @@ export class CheckoutComponent {
             this.paymentService.verifyPaymentStatus(order.id).subscribe({
               next: (statusResponse) => {
                 if (statusResponse.status === 'succeeded' || statusResponse.status === 'requires_payment_method') {
-                  // Payment setup successful - show success
-                  this.orderId.set(order.id);
-                  this.orderSuccess.set(true);
+                  // Payment setup successful - navigate to success page with order ID
                   this.cart.clear();
                   this.processing.set(false);
+                  this.router.navigate(['/checkout'], {
+                    queryParams: { success: 'true', orderId: order.id }
+                  });
                 } else {
                   this.processing.set(false);
                   this.error.set(`Statut du paiement: ${statusResponse.message}`);
