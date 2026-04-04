@@ -19,6 +19,7 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Objects;
 
 @Service
 public class PaiementService {
@@ -114,16 +115,45 @@ public class PaiementService {
 
     @Transactional
     public CheckoutSessionResponse createCheckoutSession(Long commandeId) throws StripeException {
-        PaymentIntentResponse intent = createPaymentIntent(commandeId);
+        Commande commande = commandeService.getById(commandeId);
+        if (commande.getStatut() != StatutCommande.EN_ATTENTE) {
+            throw new BadRequestException("Order already processed");
+        }
+        if (commande.getTotal() == null || commande.getTotal() <= 0) {
+            throw new BadRequestException("Order total must be greater than zero");
+        }
 
         SessionCreateParams params = SessionCreateParams.builder()
             .setMode(SessionCreateParams.Mode.PAYMENT)
             .setSuccessUrl(checkoutSuccessUrl + "?success=true&orderId=" + commandeId + "&session_id={CHECKOUT_SESSION_ID}")
             .setCancelUrl(checkoutCancelUrl + "?canceled=true&orderId=" + commandeId)
-            .setPaymentIntent(intent.getPaymentIntentId())
+            .addLineItem(
+                SessionCreateParams.LineItem.builder()
+                    .setQuantity(1L)
+                    .setPriceData(
+                        SessionCreateParams.LineItem.PriceData.builder()
+                            .setCurrency("eur")
+                            .setUnitAmount(Math.round(commande.getTotal() * 100))
+                            .setProductData(
+                                SessionCreateParams.LineItem.PriceData.ProductData.builder()
+                                    .setName("Order #" + commandeId)
+                                    .build()
+                            )
+                            .build()
+                    )
+                    .build()
+            )
+            .setPaymentIntentData(
+                SessionCreateParams.PaymentIntentData.builder()
+                    .putMetadata("commande_id", commandeId.toString())
+                    .build()
+            )
             .build();
 
         Session session = Session.create(params);
+        if (session.getPaymentIntent() != null) {
+            syncPaymentIntentForCommande(commandeId, session.getPaymentIntent());
+        }
         return new CheckoutSessionResponse(session.getUrl(), session.getId(), commandeId);
     }
 
@@ -138,6 +168,7 @@ public class PaiementService {
             throw new BadRequestException("No payment intent linked to checkout session");
         }
 
+        syncPaymentIntentForCommande(commandeId, session.getPaymentIntent());
         PaymentIntent intent = PaymentIntent.retrieve(session.getPaymentIntent());
         return verifyPaymentStatusInternal(commandeId, intent);
     }
@@ -211,5 +242,27 @@ public class PaiementService {
         }
 
         return new PaymentStatusResponse(status, paiement.getStripePaymentId(), commandeId, paiement.getMontant(), message);
+    }
+
+    private void syncPaymentIntentForCommande(Long commandeId, String stripePaymentId) {
+        Commande commande = commandeService.getById(commandeId);
+        Paiement paiement = paiementRepository.findByCommande(commande).orElse(null);
+
+        if (paiement == null) {
+            paiement = new Paiement(stripePaymentId, commande.getTotal(), commande);
+            paiement.setStatut(StatutPaiement.EN_ATTENTE);
+            commande.setPaiement(paiement);
+            paiementRepository.save(paiement);
+            return;
+        }
+
+        if (!Objects.equals(stripePaymentId, paiement.getStripePaymentId())) {
+            paiement.setStripePaymentId(stripePaymentId);
+            paiement.setMontant(commande.getTotal());
+            if (paiement.getStatut() == null) {
+                paiement.setStatut(StatutPaiement.EN_ATTENTE);
+            }
+            paiementRepository.save(paiement);
+        }
     }
 }
