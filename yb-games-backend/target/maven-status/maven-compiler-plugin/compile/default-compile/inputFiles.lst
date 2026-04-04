@@ -1,6 +1,5 @@
 C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\config\CorsConfig.java
 C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\config\DataSeeder.java
-C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\config\SecurityConfig.java
 C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\controller\AuthController.java
 C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\controller\CommandeController.java
 C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\controller\DashboardController.java
@@ -10,7 +9,6 @@ C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\yb
 C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\controller\PlateformeController.java
 C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\dto\CreateCommandeRequest.java
 C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\dto\DashboardStats.java
-C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\dto\GoogleAuthRequest.java
 C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\dto\JeuRequest.java
 C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\dto\PaymentIntentResponse.java
 C:\Users\ayoub\.gemini\antigravity\scratch\yb-games-backend\src\main\java\com\ybgames\dto\UserResponse.java

@@ -7,7 +7,6 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Set;
 
 @Configuration
@@ -98,8 +97,9 @@ public class DataSeeder {
             j12.setPlateformes(Set.of(xbox, pc));
             jeuRepo.save(j12);
 
-            // Manager account
-            Manager mgr = new Manager("Admin", "YBGames", "admin@ybgames.com", "admin123", "MGR-001");
+            // Pre-seeded Manager account
+            // Credentials: manager@ybgames.com / admin123
+            Manager mgr = new Manager("Admin", "YBGames", "manager@ybgames.com", "admin123", "MGR-001");
             mgr.setRole(Role.MANAGER);
             managerRepo.save(mgr);
         };

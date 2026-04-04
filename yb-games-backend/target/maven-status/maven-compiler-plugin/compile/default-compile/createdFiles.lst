@@ -33,12 +33,10 @@ com\ybgames\entities\Paiement.class
 com\ybgames\entities\Client.class
 com\ybgames\entities\Genre.class
 com\ybgames\controller\GenreController.class
-com\ybgames\dto\GoogleAuthRequest.class
 com\ybgames\dto\CreateCommandeRequest$CartItemDto.class
 com\ybgames\service\AuthService.class
 com\ybgames\entities\Plateforme.class
 com\ybgames\YbGamesBackendApplication.class
-com\ybgames\config\SecurityConfig.class
 com\ybgames\controller\JeuController.class
 com\ybgames\config\CorsConfig.class
 com\ybgames\controller\PaiementController.class

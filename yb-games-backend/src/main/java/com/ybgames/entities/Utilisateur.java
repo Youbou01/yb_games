@@ -28,11 +28,6 @@ public abstract class Utilisateur {
     @Column(nullable = false)
     private Role role;
 
-    @Column(unique = true)
-    private String googleId;
-
-    private String avatarUrl;
-
     public Utilisateur() {}
 
     public Utilisateur(String nom, String prenom, String email, String motDePasse, Role role) {
@@ -60,10 +55,4 @@ public abstract class Utilisateur {
 
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }
-
-    public String getGoogleId() { return googleId; }
-    public void setGoogleId(String googleId) { this.googleId = googleId; }
-
-    public String getAvatarUrl() { return avatarUrl; }
-    public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
 }

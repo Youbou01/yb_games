@@ -1,6 +1,7 @@
 package com.ybgames.controller;
 
-import com.ybgames.dto.GoogleAuthRequest;
+import com.ybgames.dto.LoginRequest;
+import com.ybgames.dto.SignupRequest;
 import com.ybgames.dto.UserResponse;
 import com.ybgames.service.AuthService;
 import jakarta.servlet.http.HttpSession;
@@ -17,9 +18,25 @@ public class AuthController {
         this.authService = authService;
     }
 
-    @PostMapping("/google")
-    public ResponseEntity<UserResponse> googleAuth(@RequestBody GoogleAuthRequest request, HttpSession session) {
-        UserResponse user = authService.authenticateWithGoogle(request.getIdToken());
+    @PostMapping("/signup")
+    public ResponseEntity<UserResponse> signup(@RequestBody SignupRequest request, HttpSession session) {
+        UserResponse user = authService.signup(request);
+        session.setAttribute("userId", user.getId());
+        session.setAttribute("userRole", user.getRole().name());
+        return ResponseEntity.ok(user);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<UserResponse> login(@RequestBody LoginRequest request, HttpSession session) {
+        UserResponse user = authService.login(request);
+        session.setAttribute("userId", user.getId());
+        session.setAttribute("userRole", user.getRole().name());
+        return ResponseEntity.ok(user);
+    }
+
+    @PostMapping("/manager")
+    public ResponseEntity<UserResponse> managerLogin(@RequestBody LoginRequest request, HttpSession session) {
+        UserResponse user = authService.managerLogin(request);
         session.setAttribute("userId", user.getId());
         session.setAttribute("userRole", user.getRole().name());
         return ResponseEntity.ok(user);
@@ -38,18 +55,5 @@ public class AuthController {
     public ResponseEntity<Void> logout(HttpSession session) {
         session.invalidate();
         return ResponseEntity.ok().build();
-    }
-
-    // Dev-only: login as manager without Google
-    @PostMapping("/dev-login")
-    public ResponseEntity<UserResponse> devLogin(@RequestParam String email, HttpSession session) {
-        // Find user by email in the database
-        UserResponse user = authService.findByEmail(email);
-        if (user != null) {
-            session.setAttribute("userId", user.getId());
-            session.setAttribute("userRole", user.getRole().name());
-            return ResponseEntity.ok(user);
-        }
-        return ResponseEntity.notFound().build();
     }
 }

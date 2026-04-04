@@ -6,7 +6,7 @@ spring:
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: create
     show-sql: false
     properties:
       hibernate:
@@ -17,12 +17,9 @@ server:
   port: 8080
 
 stripe:
-  secret-key: ${STRIPE_SECRET_KEY:sk_test_placeholder}
+  secret-key: ${STRIPE_SECRET_KEY:sk_test_51TII26FQC60Yt5OYWVwxJyfnIdux1OIvSxZ9l5KnkGwvylyvUavR61LU8w9LaYjmI4FMUUPa1rWcr6xk4x10lLAa00sxHqm7k6}
   webhook-secret: ${STRIPE_WEBHOOK_SECRET:whsec_placeholder}
-  publishable-key: ${STRIPE_PUBLISHABLE_KEY:pk_test_placeholder}
-
-google:
-  client-id: ${GOOGLE_CLIENT_ID:placeholder}
+  publishable-key: ${STRIPE_PUBLISHABLE_KEY:pk_test_51TII26FQC60Yt5OY4QjDTtlWCicCtVmWK6aqWPZrh2zgN3eRzciJmhpYLoxOKuwHtPYUjSpY5gii3GD0pnSt0krI00jEqCrIP4}
 
 app:
   cors:
