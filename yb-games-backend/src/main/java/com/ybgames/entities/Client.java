@@ -1,5 +1,6 @@
 package com.ybgames.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ybgames.entities.enums.Role;
 import jakarta.persistence.*;
 import java.util.ArrayList;
@@ -20,9 +21,8 @@ public class Client extends Utilisateur {
     }
 
     @OneToMany(mappedBy = "client", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @JsonIgnore
     private List<Commande> commandes = new ArrayList<>();
-
-
 
     public String getAdresseLivraison() { return adresseLivraison; }
     public void setAdresseLivraison(String adresseLivraison) { this.adresseLivraison = adresseLivraison; }

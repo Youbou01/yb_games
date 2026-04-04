@@ -12,6 +12,8 @@ public interface JeuRepository extends JpaRepository<Jeu, Long>, JpaSpecificatio
 
     List<Jeu> findByEnAlerteTrue();
 
+    long countByEnAlerteTrue();
+
     @Query("SELECT j FROM Jeu j ORDER BY j.dateDeParution DESC")
     List<Jeu> findLatestGames(Pageable pageable);
 

@@ -28,7 +28,6 @@ public class AuthService {
 
     @Transactional
     public UserResponse signup(SignupRequest request) {
-        // Check if email already exists
         if (utilisateurRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new BadRequestException("Cet email est déjà utilisé");
         }
@@ -50,7 +49,6 @@ public class AuthService {
         Utilisateur user = utilisateurRepository.findByEmail(request.getEmail())
             .orElseThrow(() -> new BadRequestException("Email ou mot de passe incorrect"));
 
-        // Only clients can login via /login
         if (user.getRole() != Role.CLIENT) {
             throw new BadRequestException("Email ou mot de passe incorrect");
         }
@@ -66,7 +64,6 @@ public class AuthService {
         Utilisateur user = utilisateurRepository.findByEmail(request.getEmail())
             .orElseThrow(() -> new BadRequestException("Email ou mot de passe incorrect"));
 
-        // Only managers can login via /manager
         if (user.getRole() != Role.MANAGER) {
             throw new BadRequestException("Email ou mot de passe incorrect");
         }
@@ -82,22 +79,6 @@ public class AuthService {
         Utilisateur user = utilisateurRepository.findById(id)
             .orElseThrow(() -> new BadRequestException("Utilisateur non trouvé"));
         return toUserResponse(user);
-    }
-
-    @Transactional(readOnly = true)
-    public UserResponse devLoginByEmail(String email) {
-        Utilisateur user = utilisateurRepository.findByEmail(email)
-            .orElseThrow(() -> new BadRequestException("Utilisateur non trouvé"));
-        return toUserResponse(user);
-    }
-
-    @Transactional
-    public UserResponse loginWithGoogleToken(String idToken) {
-        if (idToken == null || idToken.isBlank()) {
-            throw new BadRequestException("Token Google invalide");
-        }
-
-        throw new BadRequestException("Google OAuth non configuré. Utilisez la connexion de test.");
     }
 
     private UserResponse toUserResponse(Utilisateur user) {

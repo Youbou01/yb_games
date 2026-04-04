@@ -1,11 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [RouterLink],
+  imports: [FormsModule],
   template: `
     <div class="login-page">
       <div class="login-bg"></div>
@@ -18,48 +19,51 @@ import { AuthService } from '../../core/services/auth.service';
             <p class="login-subtitle">Connectez-vous pour accéder à votre compte</p>
           </div>
 
-          <!-- Google Sign-In -->
-          <button class="google-btn" (click)="loginWithGoogle()">
-            <svg viewBox="0 0 24 24" width="20" height="20">
-              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
-              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-            </svg>
-            Continuer avec Google
-          </button>
+          @if (!isRegistering) {
+            <form (ngSubmit)="onLoginSubmit()" class="login-form">
+              <div class="form-group">
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" [(ngModel)]="email" required class="form-control">
+              </div>
+              <div class="form-group">
+                <label for="password">Mot de passe</label>
+                <input id="password" name="password" type="password" [(ngModel)]="password" required class="form-control">
+              </div>
 
-          <div class="divider">
-            <span>ou</span>
-          </div>
-
-          <!-- Dev Login for testing -->
-          <div class="dev-login">
-            <p class="dev-label">🧪 Mode développement</p>
-            <div class="dev-accounts">
-              <button class="dev-btn" (click)="devLogin('client@ybgames.com')">
-                <div class="dev-btn-inner">
-                  <span class="dev-avatar">👤</span>
-                  <div class="dev-info">
-                    <span class="dev-name">Client Test</span>
-                    <span class="dev-email">client&#64;ybgames.com</span>
-                  </div>
-                </div>
-                <span class="dev-role badge badge-info">Client</span>
+              <button type="submit" class="submit-btn btn-primary">
+                Se connecter
               </button>
-
-              <button class="dev-btn" (click)="devLogin('manager@ybgames.com')">
-                <div class="dev-btn-inner">
-                  <span class="dev-avatar">👑</span>
-                  <div class="dev-info">
-                    <span class="dev-name">Manager Test</span>
-                    <span class="dev-email">manager&#64;ybgames.com</span>
-                  </div>
-                </div>
-                <span class="dev-role badge badge-purple">Manager</span>
-              </button>
+            </form>
+            <div class="mode-switch">
+              Pas encore de compte ? <a (click)="isRegistering = true">S'inscrire</a>
             </div>
-          </div>
+          } @else {
+            <form (ngSubmit)="onRegisterSubmit()" class="login-form">
+              <div class="form-group">
+                <label for="regNom">Nom</label>
+                <input id="regNom" name="regNom" type="text" [(ngModel)]="regNom" required class="form-control">
+              </div>
+              <div class="form-group">
+                <label for="regPrenom">Prénom</label>
+                <input id="regPrenom" name="regPrenom" type="text" [(ngModel)]="regPrenom" required class="form-control">
+              </div>
+              <div class="form-group">
+                <label for="regEmail">Email</label>
+                <input id="regEmail" name="regEmail" type="email" [(ngModel)]="email" required class="form-control">
+              </div>
+              <div class="form-group">
+                <label for="regPassword">Mot de passe</label>
+                <input id="regPassword" name="regPassword" type="password" [(ngModel)]="password" required class="form-control">
+              </div>
+
+              <button type="submit" class="submit-btn btn-primary">
+                S'inscrire
+              </button>
+            </form>
+            <div class="mode-switch">
+               Déjà un compte ? <a (click)="isRegistering = false">Se connecter</a>
+            </div>
+          }
 
           @if (error()) {
             <div class="error-msg animate-fade-in">
@@ -135,6 +139,56 @@ import { AuthService } from '../../core/services/auth.service';
     .login-subtitle {
       color: var(--text-secondary);
       font-size: 0.88rem;
+    }
+
+    /* Form Styles */
+    .login-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .form-group label {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .form-control {
+      padding: 0.6rem 0.8rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--bg-component);
+      color: var(--text-primary);
+    }
+
+    .submit-btn {
+      margin-top: 0.5rem;
+      padding: 0.75rem;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      border: none;
+      background: var(--accent-primary);
+      color: white;
+      cursor: pointer;
+    }
+
+    .mode-switch {
+      text-align: center;
+      margin-top: 1rem;
+      font-size: 0.9rem;
+    }
+
+    .mode-switch a {
+      color: var(--accent-primary);
+      cursor: pointer;
+      text-decoration: underline;
     }
 
     /* Google Button */
@@ -279,6 +333,56 @@ export class LoginComponent {
   private router = inject(Router);
 
   error = signal('');
+
+  isRegistering = false;
+  email = '';
+  password = '';
+  regNom = '';
+  regPrenom = '';
+
+  onLoginSubmit(): void {
+    this.error.set('');
+
+    if (!this.email || !this.password) {
+      this.error.set('Veuillez remplir tous les champs');
+      return;
+    }
+
+    this.auth.login({
+      email: this.email,
+      motDePasse: this.password
+    }).subscribe({
+      next: () => {
+        this.router.navigate(['/']);
+      },
+      error: () => {
+        this.error.set('Échec de la connexion');
+      }
+    });
+  }
+
+  onRegisterSubmit(): void {
+    this.error.set('');
+
+    if (!this.email || !this.password || !this.regNom || !this.regPrenom) {
+      this.error.set('Veuillez remplir tous les champs');
+      return;
+    }
+
+    this.auth.signup({
+      nom: this.regNom,
+      prenom: this.regPrenom,
+      email: this.email,
+      motDePasse: this.password
+    }).subscribe({
+      next: () => {
+        this.router.navigate(['/']);
+      },
+      error: () => {
+        this.error.set("Échec de l'inscription");
+      }
+    });
+  }
 
   loginWithGoogle(): void {
     this.error.set('');

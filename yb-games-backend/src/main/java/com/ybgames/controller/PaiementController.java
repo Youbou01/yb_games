@@ -33,17 +33,13 @@ public class PaiementController {
 
     @PostMapping("/create-intent")
     public ResponseEntity<PaymentIntentResponse> createPaymentIntent(@RequestParam Long commandeId, HttpSession session) throws StripeException {
-        validateCommandeAccess(commandeId, session);
+        validateCommandeOwnership(commandeId, session);
         return ResponseEntity.ok(paiementService.createPaymentIntent(commandeId));
     }
 
-    /**
-     * Check payment status without webhook (alternative to webhook)
-     * Call this from frontend after payment completion to verify status
-     */
     @GetMapping("/verify/{commandeId}")
     public ResponseEntity<PaymentStatusResponse> verifyPayment(@PathVariable Long commandeId, HttpSession session) throws StripeException {
-        validateCommandeAccess(commandeId, session);
+        validateCommandeOwnership(commandeId, session);
         return ResponseEntity.ok(paiementService.verifyPaymentStatus(commandeId));
     }
 
@@ -73,7 +69,11 @@ public class PaiementController {
         }
     }
 
-    private void validateCommandeAccess(Long commandeId, HttpSession session) {
+    /**
+     * Ensures the logged-in CLIENT owns the order.
+     * Managers can access any order (enforced by Spring Security role check).
+     */
+    private void validateCommandeOwnership(Long commandeId, HttpSession session) {
         Long sessionUserId = (Long) session.getAttribute("userId");
         String role = (String) session.getAttribute("userRole");
 
@@ -81,13 +81,15 @@ public class PaiementController {
             throw new BadRequestException("You must be logged in");
         }
 
+        // Managers can access any order
         if (Role.MANAGER.name().equals(role)) {
             return;
         }
 
+        // Clients can only access their own orders
         Commande commande = commandeService.getById(commandeId);
         Long ownerId = commande.getClient() != null ? commande.getClient().getId() : null;
-        if (!Role.CLIENT.name().equals(role) || ownerId == null || !ownerId.equals(sessionUserId)) {
+        if (ownerId == null || !ownerId.equals(sessionUserId)) {
             throw new BadRequestException("Access denied for this order");
         }
     }

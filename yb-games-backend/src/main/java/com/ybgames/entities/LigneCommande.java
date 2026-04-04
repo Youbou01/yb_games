@@ -1,5 +1,6 @@
 package com.ybgames.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.io.Serializable;
 import java.util.Objects;
@@ -14,6 +15,7 @@ public class LigneCommande {
     @ManyToOne(fetch = FetchType.LAZY)
     @MapsId("commandeId")
     @JoinColumn(name = "commande_id")
+    @JsonIgnore
     private Commande commande;
 
     @ManyToOne(fetch = FetchType.EAGER)

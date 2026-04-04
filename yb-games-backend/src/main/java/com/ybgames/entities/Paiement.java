@@ -1,5 +1,6 @@
 package com.ybgames.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ybgames.entities.enums.StatutPaiement;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -27,6 +28,7 @@ public class Paiement {
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "commande_id", nullable = false, unique = true)
+    @JsonIgnore
     private Commande commande;
 
     public Paiement() {}

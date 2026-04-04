@@ -2,6 +2,7 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { User } from '../models/models';
+import { tap } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -37,6 +38,24 @@ export class AuthService {
       next: (user) => this.currentUser.set(user),
       error: (err) => console.error('Dev login failed:', err)
     });
+  }
+
+  login(credentials: any) {
+    return this.http.post<User>(`${this.apiUrl}/login`, credentials).pipe(
+      tap((user) => this.currentUser.set(user))
+    );
+  }
+
+  managerLogin(credentials: any) {
+    return this.http.post<User>(`${this.apiUrl}/manager`, credentials).pipe(
+      tap((user) => this.currentUser.set(user))
+    );
+  }
+
+  signup(userData: any) {
+    return this.http.post<User>(`${this.apiUrl}/signup`, userData).pipe(
+      tap((user) => this.currentUser.set(user))
+    );
   }
 
   logout(): void {

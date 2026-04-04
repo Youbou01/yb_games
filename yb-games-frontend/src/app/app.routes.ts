@@ -39,6 +39,11 @@ export const routes: Routes = [
         title: 'Connexion — YB Games'
       },
       {
+        path: 'manager',
+        loadComponent: () => import('./features/auth/manager-login.component').then(m => m.ManagerLoginComponent),
+        title: 'Connexion Manager — YB Games'
+      },
+      {
         path: 'orders',
         loadComponent: () => import('./features/orders/order-history.component').then(m => m.OrderHistoryComponent),
         canActivate: [authGuard],

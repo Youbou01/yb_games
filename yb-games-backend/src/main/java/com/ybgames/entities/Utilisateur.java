@@ -1,11 +1,14 @@
 package com.ybgames.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.ybgames.entities.enums.Role;
 import jakarta.persistence.*;
 
 @Entity
 @Table(name = "utilisateurs")
 @Inheritance(strategy = InheritanceType.JOINED)
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public abstract class Utilisateur {
 
     @Id
@@ -22,6 +25,7 @@ public abstract class Utilisateur {
     @Column(nullable = false, unique = true, length = 255)
     private String email;
 
+    @JsonIgnore
     @Column(nullable = false, length = 255)
     private String motDePasse;
 

@@ -12,7 +12,6 @@ import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
 import com.stripe.param.PaymentIntentCreateParams;
-import com.stripe.net.RequestOptions;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -44,30 +43,36 @@ public class PaiementService {
     public PaymentIntentResponse createPaymentIntent(Long commandeId) throws StripeException {
         Commande commande = commandeService.getById(commandeId);
 
-        // Validate order status
         if (commande.getStatut() != StatutCommande.EN_ATTENTE) {
-            throw new IllegalStateException("Order already processed");
+            throw new BadRequestException("Order already processed");
         }
 
         if (commande.getTotal() == null || commande.getTotal() <= 0) {
             throw new BadRequestException("Order total must be greater than zero");
         }
 
+        // Check for existing payment record
         Paiement existingPayment = paiementRepository.findByCommande(commande).orElse(null);
-        if (existingPayment != null) {
+        if (existingPayment != null && existingPayment.getStripePaymentId() != null) {
             PaymentIntent existingIntent = PaymentIntent.retrieve(existingPayment.getStripePaymentId());
             String existingStatus = existingIntent.getStatus();
 
+            // Already paid — block duplicate payment
             if ("succeeded".equals(existingStatus)) {
                 if (existingPayment.getStatut() != StatutPaiement.VALIDE) {
                     handlePaymentSuccess(existingPayment.getStripePaymentId(), existingIntent.getAmount());
                 }
-                throw new IllegalStateException("Order already paid");
+                throw new BadRequestException("Order already paid");
             }
 
-            if (!"canceled".equals(existingStatus) && !"requires_payment_method".equals(existingStatus)) {
+            // Still in progress — return existing client secret
+            if ("requires_payment_method".equals(existingStatus)
+                    || "requires_confirmation".equals(existingStatus)
+                    || "requires_action".equals(existingStatus)) {
                 return new PaymentIntentResponse(existingIntent.getClientSecret(), stripePublishableKey, commandeId);
             }
+
+            // Canceled or terminal state — will create a new intent below
         }
 
         // Amount in cents
@@ -84,21 +89,14 @@ public class PaiementService {
             )
             .build();
 
-        // Create RequestOptions with idempotency key to prevent duplicate charges
-        RequestOptions requestOptions = RequestOptions.builder()
-            .setIdempotencyKey("order_" + commandeId)
-            .build();
-
-        PaymentIntent paymentIntent = PaymentIntent.create(params, requestOptions);
+        PaymentIntent paymentIntent = PaymentIntent.create(params);
 
         if (existingPayment == null) {
-            // Create payment record
             Paiement paiement = new Paiement(paymentIntent.getId(), commande.getTotal(), commande);
             paiement.setStatut(StatutPaiement.EN_ATTENTE);
             commande.setPaiement(paiement);
             paiementRepository.save(paiement);
         } else {
-            // Reuse existing payment row and update Stripe reference
             existingPayment.setStripePaymentId(paymentIntent.getId());
             existingPayment.setMontant(commande.getTotal());
             existingPayment.setStatut(StatutPaiement.EN_ATTENTE);
@@ -109,21 +107,19 @@ public class PaiementService {
     }
 
     @Transactional
-    public void handlePaymentSuccess(String stripePaymentId, Long amount) {
+    public void handlePaymentSuccess(String stripePaymentId, Long amountInCents) {
         Paiement paiement = paiementRepository.findByStripePaymentId(stripePaymentId)
             .orElseThrow(() -> new BadRequestException("Payment not found"));
 
-        // Validate payment amount matches order total
-        long expectedAmount = Math.round(paiement.getMontant() * 100);
-        if (amount != null && !amount.equals(expectedAmount)) {
-            throw new IllegalStateException("Payment amount mismatch");
+        // Validate payment amount matches order total (cents)
+        long expectedCents = Math.round(paiement.getMontant() * 100);
+        if (amountInCents != null && amountInCents != expectedCents) {
+            throw new BadRequestException("Payment amount mismatch");
         }
 
         if (paiement.getStatut() != StatutPaiement.VALIDE) {
             paiement.setStatut(StatutPaiement.VALIDE);
             paiementRepository.save(paiement);
-
-            // Validate the order (decrement stock, generate invoice)
             commandeService.validateAndPay(paiement.getCommande().getId());
         }
     }
@@ -136,25 +132,18 @@ public class PaiementService {
         paiementRepository.save(paiement);
     }
 
-    /**
-     * Verify payment status by checking with Stripe API directly
-     * This is an alternative to webhooks - call this from frontend after payment completion
-     */
     @Transactional
     public PaymentStatusResponse verifyPaymentStatus(Long commandeId) throws StripeException {
         Commande commande = commandeService.getById(commandeId);
 
-        // Find the payment record for this order
         Paiement paiement = paiementRepository.findByCommande(commande)
-            .orElseThrow(() -> new IllegalStateException("Payment not found for order"));
+            .orElseThrow(() -> new BadRequestException("Payment not found for order"));
 
-        // Retrieve the latest status from Stripe
         PaymentIntent paymentIntent = PaymentIntent.retrieve(paiement.getStripePaymentId());
 
         String status = paymentIntent.getStatus();
         String message;
 
-        // Update local payment status based on Stripe status
         switch (status) {
             case "succeeded":
                 if (paiement.getStatut() != StatutPaiement.VALIDE) {
@@ -178,12 +167,6 @@ public class PaiementService {
                 message = "Payment status: " + status;
         }
 
-        return new PaymentStatusResponse(
-            status,
-            paiement.getStripePaymentId(),
-            commandeId,
-            paiement.getMontant(),
-            message
-        );
+        return new PaymentStatusResponse(status, paiement.getStripePaymentId(), commandeId, paiement.getMontant(), message);
     }
 }

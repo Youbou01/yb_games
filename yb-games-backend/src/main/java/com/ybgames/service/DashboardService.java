@@ -1,7 +1,6 @@
 package com.ybgames.service;
 
 import com.ybgames.dto.DashboardStats;
-import com.ybgames.entities.Jeu;
 import com.ybgames.repository.ClientRepository;
 import com.ybgames.repository.CommandeRepository;
 import com.ybgames.repository.JeuRepository;
@@ -10,7 +9,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.*;
 
 @Service
@@ -50,7 +48,7 @@ public class DashboardService {
         Long orders = commandeRepository.countPaidOrders(from, to);
         Long gamesSold = commandeRepository.countGamesSold(from, to);
         Long totalClients = clientRepository.count();
-        Long alertGames = (long) jeuRepository.findByEnAlerteTrue().size();
+        long alertGames = jeuRepository.countByEnAlerteTrue();
 
         return new DashboardStats(revenue, orders, gamesSold, totalClients, alertGames);
     }
@@ -68,13 +66,5 @@ public class DashboardService {
         }
 
         return topGames;
-    }
-
-    public List<Jeu> getAlertGames() {
-        return jeuRepository.findByEnAlerteTrue();
-    }
-
-    public List<Jeu> getLatestGames(int count) {
-        return jeuRepository.findLatestGames(PageRequest.of(0, count));
     }
 }

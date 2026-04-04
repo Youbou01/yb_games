@@ -51,11 +51,8 @@ public class CommandeController {
     }
 
     @GetMapping("/all")
-    public ResponseEntity<List<Commande>> getAllOrders(HttpSession session) {
-        String role = (String) session.getAttribute("userRole");
-        if (!"MANAGER".equals(role)) {
-            throw new BadRequestException("Manager access required");
-        }
+    public ResponseEntity<List<Commande>> getAllOrders() {
+        // Spring Security enforces MANAGER role via SecurityConfig
         return ResponseEntity.ok(commandeService.getAllOrders());
     }
 
@@ -65,11 +62,8 @@ public class CommandeController {
     }
 
     @PutMapping("/{id}/statut")
-    public ResponseEntity<Commande> updateStatut(@PathVariable Long id, @RequestParam StatutCommande statut, HttpSession session) {
-        String role = (String) session.getAttribute("userRole");
-        if (!"MANAGER".equals(role)) {
-            throw new BadRequestException("Manager access required");
-        }
+    public ResponseEntity<Commande> updateStatut(@PathVariable Long id, @RequestParam StatutCommande statut) {
+        // Spring Security enforces MANAGER role via SecurityConfig
         return ResponseEntity.ok(commandeService.updateStatut(id, statut));
     }
 }
