@@ -9,6 +9,7 @@ import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
 import com.stripe.param.PaymentIntentCreateParams;
+import com.stripe.net.RequestOptions;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -52,7 +53,6 @@ public class PaiementService {
             .setAmount(amountInCents)
             .setCurrency("eur")
             .putMetadata("commande_id", commandeId.toString())
-            .setIdempotencyKey("order_" + commandeId)
             .setAutomaticPaymentMethods(
                 PaymentIntentCreateParams.AutomaticPaymentMethods.builder()
                     .setEnabled(true)
@@ -60,7 +60,12 @@ public class PaiementService {
             )
             .build();
 
-        PaymentIntent paymentIntent = PaymentIntent.create(params);
+        // Create RequestOptions with idempotency key to prevent duplicate charges
+        RequestOptions requestOptions = RequestOptions.builder()
+            .setIdempotencyKey("order_" + commandeId)
+            .build();
+
+        PaymentIntent paymentIntent = PaymentIntent.create(params, requestOptions);
 
         // Create payment record
         Paiement paiement = new Paiement(paymentIntent.getId(), commande.getTotal(), commande);
