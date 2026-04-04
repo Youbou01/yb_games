@@ -26,9 +26,6 @@ public class PaiementService {
     @Value("${stripe.secret-key}")
     private String stripeSecretKey;
 
-    @Value("${stripe.publishable-key}")
-    private String stripePublishableKey;
-
     public PaiementService(PaiementRepository paiementRepository, CommandeService commandeService) {
         this.paiementRepository = paiementRepository;
         this.commandeService = commandeService;
@@ -69,7 +66,7 @@ public class PaiementService {
             if ("requires_payment_method".equals(existingStatus)
                     || "requires_confirmation".equals(existingStatus)
                     || "requires_action".equals(existingStatus)) {
-                return new PaymentIntentResponse(existingIntent.getClientSecret(), stripePublishableKey, commandeId);
+                return new PaymentIntentResponse(existingIntent.getClientSecret(), commandeId);
             }
 
             // Canceled or terminal state — will create a new intent below
@@ -103,7 +100,7 @@ public class PaiementService {
             paiementRepository.save(existingPayment);
         }
 
-        return new PaymentIntentResponse(paymentIntent.getClientSecret(), stripePublishableKey, commandeId);
+        return new PaymentIntentResponse(paymentIntent.getClientSecret(), commandeId);
     }
 
     @Transactional

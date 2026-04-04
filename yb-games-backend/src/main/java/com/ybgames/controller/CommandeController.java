@@ -7,6 +7,11 @@ import com.ybgames.entities.enums.StatutCommande;
 import com.ybgames.exceptions.BadRequestException;
 import com.ybgames.repository.ClientRepository;
 import com.ybgames.service.CommandeService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +20,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/commandes")
+@Tag(name = "Commandes", description = "API de gestion des commandes")
 public class CommandeController {
 
     private final CommandeService commandeService;
@@ -26,6 +32,12 @@ public class CommandeController {
     }
 
     @PostMapping
+    @Operation(summary = "Créer une commande", description = "Créer une nouvelle commande pour le client authentifié")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Commande créée avec succès"),
+        @ApiResponse(responseCode = "400", description = "Stock insuffisant ou client non trouvé"),
+        @ApiResponse(responseCode = "401", description = "Non authentifié")
+    })
     public ResponseEntity<Commande> create(@RequestBody CreateCommandeRequest request, HttpSession session) {
         Long userId = (Long) session.getAttribute("userId");
         if (userId == null) {

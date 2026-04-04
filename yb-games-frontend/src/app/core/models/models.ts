@@ -80,6 +80,13 @@ export interface DashboardStats {
 
 export interface PaymentIntentResponse {
   clientSecret: string;
-  publishableKey: string;
   commandeId: number;
+}
+
+export interface PaymentStatusResponse {
+  status: string;
+  stripePaymentId: string;
+  commandeId: number;
+  amount: number;
+  message: string;
 }

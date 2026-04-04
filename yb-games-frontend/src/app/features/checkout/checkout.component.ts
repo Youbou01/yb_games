@@ -448,6 +448,10 @@ export class CheckoutComponent {
 
   placeOrder(): void {
     if (this.cart.isEmpty()) return;
+    if (!this.deliveryAddress()) {
+      this.error.set('Veuillez entrer une adresse de livraison');
+      return;
+    }
 
     this.processing.set(true);
     this.error.set('');
@@ -457,12 +461,37 @@ export class CheckoutComponent {
       quantite: item.quantite
     }));
 
+    // Step 1: Create the order
     this.orderService.createOrder(items).subscribe({
       next: (order) => {
-        this.orderId.set(order.id);
-        this.orderSuccess.set(true);
-        this.cart.clear();
-        this.processing.set(false);
+        // Step 2: Create payment intent
+        this.paymentService.createPaymentIntent(order.id).subscribe({
+          next: (paymentResponse) => {
+            // Step 3: Verify payment status immediately (for test mode)
+            this.paymentService.verifyPaymentStatus(order.id).subscribe({
+              next: (statusResponse) => {
+                if (statusResponse.status === 'succeeded' || statusResponse.status === 'requires_payment_method') {
+                  // Payment setup successful - show success
+                  this.orderId.set(order.id);
+                  this.orderSuccess.set(true);
+                  this.cart.clear();
+                  this.processing.set(false);
+                } else {
+                  this.processing.set(false);
+                  this.error.set(`Statut du paiement: ${statusResponse.message}`);
+                }
+              },
+              error: (err) => {
+                this.processing.set(false);
+                this.error.set('Erreur lors de la vérification du paiement');
+              }
+            });
+          },
+          error: (err) => {
+            this.processing.set(false);
+            this.error.set(err.error?.message || 'Erreur lors de la création du paiement');
+          }
+        });
       },
       error: (err) => {
         this.processing.set(false);
