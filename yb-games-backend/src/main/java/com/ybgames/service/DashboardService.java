@@ -1,6 +1,7 @@
 package com.ybgames.service;
 
 import com.ybgames.dto.DashboardStats;
+import com.ybgames.entities.Jeu;
 import com.ybgames.repository.ClientRepository;
 import com.ybgames.repository.CommandeRepository;
 import com.ybgames.repository.JeuRepository;
@@ -66,5 +67,13 @@ public class DashboardService {
         }
 
         return topGames;
+    }
+
+    public List<Jeu> getAlertGames() {
+        return jeuRepository.findByEnAlerteTrue();
+    }
+
+    public List<Jeu> getLatestGames(int count) {
+        return jeuRepository.findLatestGames(PageRequest.of(0, count));
     }
 }

@@ -54,6 +54,12 @@ STRIPE_SECRET_KEY=sk_test_votre_cle_secrete_ici
 
 **Important**: La clé secrète Stripe est la SEULE clé nécessaire pour le backend. Le frontend n'a pas besoin de clé publishable.
 
+4. Configurer les URLs de retour Stripe Checkout (optionnel, valeurs par défaut fournies) :
+```
+STRIPE_CHECKOUT_SUCCESS_URL=http://localhost:4200/checkout
+STRIPE_CHECKOUT_CANCEL_URL=http://localhost:4200/checkout
+```
+
 ## Installation
 
 ### Backend
@@ -103,7 +109,9 @@ Une fois le backend démarré, accéder à la documentation interactive :
 
 #### Paiements (nécessite authentification)
 - `POST /api/paiements/create-intent?commandeId={id}` - Créer un PaymentIntent Stripe
+- `POST /api/paiements/create-checkout-session?commandeId={id}` - Créer une session Stripe Checkout (URL de redirection)
 - `GET /api/paiements/verify/{commandeId}` - Vérifier le statut du paiement
+- `GET /api/paiements/verify-checkout-session?commandeId={id}&sessionId={sessionId}` - Vérifier le paiement au retour de Stripe Checkout
 
 ## Fonctionnalités
 
@@ -139,17 +147,14 @@ Utiliser ces numéros de carte en mode test :
 
 Utiliser n'importe quelle date d'expiration future, CVC à 3 chiffres, et code postal.
 
-### Flux de paiement simplifié
+### Flux de paiement Stripe Checkout
 
 1. **Créer une commande** : L'utilisateur ajoute des jeux au panier et clique sur "Payer"
-2. **Créer un PaymentIntent** : Le frontend appelle `/api/paiements/create-intent`
-3. **Vérifier le statut** : Le frontend appelle `/api/paiements/verify/{id}` pour confirmer
-4. **Succès** : La commande passe au statut PAYEE
-
-**Note**: Cette implémentation est simplifiée pour les tests. En production, vous devriez :
-- Utiliser Stripe Elements pour le formulaire de carte
-- Implémenter les webhooks Stripe pour la confirmation asynchrone
-- Utiliser HTTPS
+2. **Créer une session Checkout** : Le frontend appelle `/api/paiements/create-checkout-session`
+3. **Redirection Stripe** : L'utilisateur valide son paiement sur la page Stripe
+4. **Retour frontend** : Stripe redirige vers `/checkout` avec `session_id` et `orderId`
+5. **Vérification sécurisée** : Le frontend appelle `/api/paiements/verify-checkout-session`
+6. **Succès** : La commande passe au statut PAYEE
 
 ## Comptes par Défaut
 

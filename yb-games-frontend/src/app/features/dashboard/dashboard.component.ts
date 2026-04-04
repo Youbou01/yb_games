@@ -1,15 +1,16 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnInit, OnDestroy, HostListener } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { GameService } from '../../core/services/game.service';
-import { OrderService } from '../../core/services/order.service';
 import { DashboardStats, Game } from '../../core/models/models';
+import { interval, Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, DecimalPipe],
+  imports: [RouterLink, DecimalPipe, FormsModule],
   template: `
     <div class="dashboard-page container">
       <div class="dashboard-header">
@@ -193,6 +194,71 @@ import { DashboardStats, Game } from '../../core/models/models';
               }
             </div>
           }
+        </section>
+
+        <section class="dashboard-section glass-card full-width">
+          <h2 class="section-title">🛠️ Gestion du catalogue</h2>
+
+          <div class="crud-layout">
+            <div class="crud-form">
+              <div class="crud-row">
+                <input class="form-input" placeholder="Titre" [(ngModel)]="form.titre" />
+                <input class="form-input" placeholder="Éditeur" [(ngModel)]="form.editeur" />
+              </div>
+              <textarea class="form-input" placeholder="Description" rows="3" [(ngModel)]="form.description"></textarea>
+              <div class="crud-row">
+                <input class="form-input" placeholder="Image URL" [(ngModel)]="form.imageUrl" />
+                <input type="date" class="form-input" [(ngModel)]="form.dateDeParution" />
+              </div>
+              <div class="crud-row">
+                <input type="number" class="form-input" min="0.01" step="0.01" placeholder="Prix (€)" [(ngModel)]="form.prix" />
+                <input type="number" class="form-input" min="0" placeholder="Stock" [(ngModel)]="form.quantiteEnStock" />
+              </div>
+              <div class="crud-row">
+                <select class="form-input" multiple (change)="onGenreSelectionChange($event)">
+                  @for (genre of gameService.genres(); track genre.id) {
+                    <option [value]="genre.id" [selected]="form.genreIds.includes(genre.id)">{{ genre.nom }}</option>
+                  }
+                </select>
+                <select class="form-input" multiple (change)="onPlateformeSelectionChange($event)">
+                  @for (plateforme of gameService.plateformes(); track plateforme.id) {
+                    <option [value]="plateforme.id" [selected]="form.plateformeIds.includes(plateforme.id)">{{ plateforme.nom }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="crud-actions">
+                <button class="btn btn-primary btn-sm" [disabled]="crudLoading()" (click)="saveGame()">
+                  {{ editingGameId ? 'Mettre à jour' : 'Créer le jeu' }}
+                </button>
+                <button class="btn btn-secondary btn-sm" [disabled]="crudLoading()" (click)="resetForm()">
+                  Réinitialiser
+                </button>
+              </div>
+
+              @if (crudMessage()) {
+                <div class="crud-msg success">{{ crudMessage() }}</div>
+              }
+              @if (crudError()) {
+                <div class="crud-msg error">{{ crudError() }}</div>
+              }
+            </div>
+
+            <div class="crud-list">
+              @for (game of managedGames(); track game.id) {
+                <div class="crud-item">
+                  <div>
+                    <div class="crud-item-title">{{ game.titre }}</div>
+                    <div class="crud-item-meta">{{ game.prix | number:'1.2-2' }} € · Stock {{ game.quantiteEnStock }}</div>
+                  </div>
+                  <div class="crud-item-actions">
+                    <button class="btn btn-secondary btn-sm" (click)="editGame(game)">Modifier</button>
+                    <button class="btn btn-danger btn-sm" [disabled]="crudLoading()" (click)="deleteGame(game)">Supprimer</button>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
         </section>
       </div>
     </div>
@@ -605,6 +671,68 @@ import { DashboardStats, Game } from '../../core/models/models';
       color: var(--text-muted);
     }
 
+    .crud-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .crud-form {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .crud-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+
+    .crud-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .crud-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-height: 420px;
+      overflow: auto;
+    }
+
+    .crud-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.7rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--bg-glass);
+    }
+
+    .crud-item-title { font-weight: 600; font-size: 0.85rem; }
+    .crud-item-meta { color: var(--text-muted); font-size: 0.75rem; }
+    .crud-item-actions { display: flex; gap: 0.4rem; }
+
+    .crud-msg {
+      padding: 0.55rem 0.7rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+    }
+    .crud-msg.success {
+      color: var(--accent-success);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      background: rgba(16, 185, 129, 0.1);
+    }
+    .crud-msg.error {
+      color: var(--accent-danger);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      background: rgba(239, 68, 68, 0.1);
+    }
+
     @media (max-width: 1100px) {
       .stats-grid {
         grid-template-columns: repeat(3, 1fr);
@@ -626,6 +754,10 @@ import { DashboardStats, Game } from '../../core/models/models';
         grid-column: span 1;
       }
 
+      .crud-layout {
+        grid-template-columns: 1fr;
+      }
+
       .page-title { font-size: 1.6rem; }
     }
 
@@ -635,9 +767,9 @@ import { DashboardStats, Game } from '../../core/models/models';
     }
   `]
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
   private dashboardService = inject(DashboardService);
-  private gameService = inject(GameService);
+  gameService = inject(GameService);
 
   stats = signal<DashboardStats | null>(null);
   topGames = signal<any[]>([]);
@@ -650,9 +782,54 @@ export class DashboardComponent implements OnInit {
   loadingLatest = signal(true);
 
   selectedPeriod = signal('monthly');
+  managedGames = signal<Game[]>([]);
+  crudLoading = signal(false);
+  crudMessage = signal('');
+  crudError = signal('');
+  editingGameId: number | null = null;
+  private refreshSubscription?: Subscription;
+
+  form: {
+    titre: string;
+    description: string;
+    imageUrl: string;
+    prix: number;
+    dateDeParution: string;
+    editeur: string;
+    quantiteEnStock: number;
+    genreIds: number[];
+    plateformeIds: number[];
+  } = {
+    titre: '',
+    description: '',
+    imageUrl: '',
+    prix: 0,
+    dateDeParution: '',
+    editeur: '',
+    quantiteEnStock: 0,
+    genreIds: [],
+    plateformeIds: []
+  };
 
   ngOnInit(): void {
     this.loadAll();
+    this.loadManagedGames();
+    this.startAutoRefresh();
+  }
+
+  ngOnDestroy(): void {
+    this.refreshSubscription?.unsubscribe();
+  }
+
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    if (document.hidden) {
+      this.refreshSubscription?.unsubscribe();
+      this.refreshSubscription = undefined;
+    } else {
+      this.loadAll();
+      this.startAutoRefresh();
+    }
   }
 
   loadAll(): void {
@@ -727,6 +904,136 @@ export class DashboardComponent implements OnInit {
         input.value = '';
         this.loadAlerts();
         this.loadStats();
+        this.loadManagedGames();
+      }
+    });
+  }
+
+  loadManagedGames(): void {
+    this.gameService.searchGames({ page: 0, size: 50 }).subscribe({
+      next: (response) => this.managedGames.set(response.content),
+      error: () => this.managedGames.set([])
+    });
+  }
+
+  onGenreSelectionChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.form.genreIds = Array.from(select.selectedOptions).map(o => Number(o.value));
+  }
+
+  onPlateformeSelectionChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.form.plateformeIds = Array.from(select.selectedOptions).map(o => Number(o.value));
+  }
+
+  editGame(game: Game): void {
+    this.editingGameId = game.id;
+    this.form = {
+      titre: game.titre,
+      description: game.description,
+      imageUrl: game.imageUrl || '',
+      prix: game.prix,
+      dateDeParution: game.dateDeParution,
+      editeur: game.editeur || '',
+      quantiteEnStock: game.quantiteEnStock,
+      genreIds: game.genres.map(g => g.id),
+      plateformeIds: game.plateformes.map(p => p.id)
+    };
+    this.crudMessage.set('');
+    this.crudError.set('');
+  }
+
+  saveGame(): void {
+    this.crudMessage.set('');
+    this.crudError.set('');
+    if (!this.form.titre || !this.form.description || !this.form.dateDeParution || this.form.prix === null || this.form.prix === undefined || this.form.prix <= 0) {
+      this.crudError.set('Veuillez renseigner les champs obligatoires (titre, description, date, prix).');
+      return;
+    }
+    if (this.form.genreIds.length === 0 || this.form.plateformeIds.length === 0) {
+      this.crudError.set('Veuillez sélectionner au moins un genre et une plateforme.');
+      return;
+    }
+
+    const payload = {
+      titre: this.form.titre,
+      description: this.form.description,
+      imageUrl: this.form.imageUrl,
+      prix: this.form.prix,
+      dateDeParution: this.form.dateDeParution,
+      editeur: this.form.editeur,
+      quantiteEnStock: this.form.quantiteEnStock,
+      genreIds: this.form.genreIds,
+      plateformeIds: this.form.plateformeIds
+    };
+
+    this.crudLoading.set(true);
+    const request$ = this.editingGameId
+      ? this.gameService.update(this.editingGameId, payload)
+      : this.gameService.create(payload);
+
+    request$.subscribe({
+      next: () => {
+        this.crudLoading.set(false);
+        this.crudMessage.set(this.editingGameId ? 'Jeu mis à jour.' : 'Jeu créé.');
+        this.resetForm();
+        this.loadAll();
+        this.loadManagedGames();
+      },
+      error: (err) => {
+        this.crudLoading.set(false);
+        this.crudError.set(err.error?.message || 'Erreur lors de l’enregistrement du jeu.');
+      }
+    });
+  }
+
+  deleteGame(game: Game): void {
+    this.crudMessage.set('');
+    this.crudError.set('');
+    if (!confirm(`Supprimer "${game.titre}" ?`)) {
+      return;
+    }
+
+    this.crudLoading.set(true);
+    this.gameService.delete(game.id).subscribe({
+      next: () => {
+        this.crudLoading.set(false);
+        this.crudMessage.set('Jeu supprimé.');
+        if (this.editingGameId === game.id) {
+          this.resetForm();
+        }
+        this.loadAll();
+        this.loadManagedGames();
+      },
+      error: (err) => {
+        this.crudLoading.set(false);
+        this.crudError.set(err.error?.message || 'Impossible de supprimer ce jeu.');
+      }
+    });
+  }
+
+  resetForm(): void {
+    this.editingGameId = null;
+    this.form = {
+      titre: '',
+      description: '',
+      imageUrl: '',
+      prix: 0,
+      dateDeParution: '',
+      editeur: '',
+      quantiteEnStock: 0,
+      genreIds: [],
+      plateformeIds: []
+    };
+  }
+
+  private startAutoRefresh(): void {
+    if (this.refreshSubscription) {
+      return;
+    }
+    this.refreshSubscription = interval(60000).subscribe(() => {
+      if (!document.hidden) {
+        this.loadAll();
       }
     });
   }

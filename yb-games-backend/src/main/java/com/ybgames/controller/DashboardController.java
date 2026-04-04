@@ -1,6 +1,7 @@
 package com.ybgames.controller;
 
 import com.ybgames.dto.DashboardStats;
+import com.ybgames.entities.Jeu;
 import com.ybgames.service.DashboardService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,5 +26,15 @@ public class DashboardController {
     @GetMapping("/top-games")
     public ResponseEntity<List<Map<String, Object>>> getTopGames(@RequestParam(defaultValue = "5") int limit) {
         return ResponseEntity.ok(dashboardService.getTopSellingGames(limit));
+    }
+
+    @GetMapping("/alerts")
+    public ResponseEntity<List<Jeu>> getAlertGames() {
+        return ResponseEntity.ok(dashboardService.getAlertGames());
+    }
+
+    @GetMapping("/latest")
+    public ResponseEntity<List<Jeu>> getLatestGames(@RequestParam(defaultValue = "6") int count) {
+        return ResponseEntity.ok(dashboardService.getLatestGames(count));
     }
 }

@@ -17,6 +17,9 @@ server:
 
 stripe:
   secret-key: ${STRIPE_SECRET_KEY:}
+  checkout:
+    success-url: ${STRIPE_CHECKOUT_SUCCESS_URL:http://localhost:4200/checkout}
+    cancel-url: ${STRIPE_CHECKOUT_CANCEL_URL:http://localhost:4200/checkout}
 
 app:
   cors:

@@ -2,6 +2,7 @@ package com.ybgames.controller;
 
 import com.ybgames.dto.PaymentIntentResponse;
 import com.ybgames.dto.PaymentStatusResponse;
+import com.ybgames.dto.CheckoutSessionResponse;
 import com.ybgames.entities.Commande;
 import com.ybgames.entities.enums.Role;
 import com.ybgames.exceptions.BadRequestException;
@@ -44,6 +45,20 @@ public class PaiementController {
         return ResponseEntity.ok(paiementService.createPaymentIntent(commandeId));
     }
 
+    @PostMapping("/create-checkout-session")
+    @Operation(summary = "Créer une session Stripe Checkout", description = "Crée une session Stripe Checkout et retourne l'URL de redirection")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Session checkout créée avec succès"),
+        @ApiResponse(responseCode = "400", description = "Commande invalide ou déjà payée"),
+        @ApiResponse(responseCode = "401", description = "Non authentifié")
+    })
+    public ResponseEntity<CheckoutSessionResponse> createCheckoutSession(
+            @Parameter(description = "ID de la commande") @RequestParam Long commandeId,
+            HttpSession session) throws StripeException {
+        validateCommandeOwnership(commandeId, session);
+        return ResponseEntity.ok(paiementService.createCheckoutSession(commandeId));
+    }
+
     @GetMapping("/verify/{commandeId}")
     @Operation(summary = "Vérifier le statut du paiement", description = "Vérifie le statut d'un paiement auprès de Stripe")
     @ApiResponses(value = {
@@ -56,6 +71,21 @@ public class PaiementController {
             HttpSession session) throws StripeException {
         validateCommandeOwnership(commandeId, session);
         return ResponseEntity.ok(paiementService.verifyPaymentStatus(commandeId));
+    }
+
+    @GetMapping("/verify-checkout-session")
+    @Operation(summary = "Vérifier une session Stripe Checkout", description = "Vérifie le paiement à partir de l'ID de session Stripe Checkout")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Session vérifiée avec succès"),
+        @ApiResponse(responseCode = "400", description = "Session invalide"),
+        @ApiResponse(responseCode = "401", description = "Non authentifié")
+    })
+    public ResponseEntity<PaymentStatusResponse> verifyCheckoutSession(
+            @RequestParam Long commandeId,
+            @RequestParam String sessionId,
+            HttpSession session) throws StripeException {
+        validateCommandeOwnership(commandeId, session);
+        return ResponseEntity.ok(paiementService.verifyCheckoutSession(sessionId, commandeId));
     }
 
     /**
